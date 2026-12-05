@@ -17,5 +17,5 @@
     "outDir": "dist",
     "paths": { "ax-deploy": ["./src/index.ts"] }
   },
-  "include": ["src", "tests"]
+  "include": ["src", "tests", "examples"]
 }

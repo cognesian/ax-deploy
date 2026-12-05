@@ -210,3 +210,75 @@ Formato: fecha · decisión · fuente consultada (URL).
 - 2026-12-05 · Tests de `publish` con un ejecutor falso: nunca llaman a npm ni a mcp-publisher de verdad. Comprueban
   que el ensayo, el «no», `--dry-run` + `--confirm` y cualquier comprobación fallida no ejecutan ningún comando de
   publicación, y que con `--confirm` el orden es npm → registro.
+
+## Paso 0.6 · Demostración `rgpd-asset-check`
+
+- 2026-12-05 · **Nombre en el registro: `io.github.cognesian/rgpd-asset-check`** (organización cognesian); paquete npm
+  `rgpd-asset-check` (libre: `npm view` da 404). **Publicar con el nombre de una organización**, según la
+  documentación oficial del registro: hay que ser **propietario (Owner)** de la organización (ser miembro no basta;
+  que la pertenencia sea pública no cambia nada). Y `mcp-publisher login github` (flujo interactivo) **hoy no sirve**
+  para organizaciones: autentica contra una GitHub App que no ve las pertenencias a organizaciones (issue #1468). Hay
+  dos vías: GitHub Actions con OIDC, o un token personal con `mcp-publisher login github --token <TOKEN>`: clásico con
+  el permiso `read:org`, o *fine-grained* creado para la organización con «Organization permissions → Members →
+  Read-only»; ningún permiso de repositorio. El token lo introduce Armando, nunca va a un archivo del proyecto. La
+  documentación no exige que el paquete npm ni el repositorio sean de la organización; sí que `mcpName` del
+  package.json coincida con `name` de server.json · https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/authentication.mdx ·
+  https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx
+- 2026-12-05 · Cobro en **Polar sandbox** con los datos públicos que dio Armando (ID de organización, Checkout Link y
+  `benefitId`). `rulesetVersion` `2026.12.0`: versión del catálogo de proveedores; se sube al cambiarlo.
+- 2026-12-05 · **Descarga con `node:http`/`node:https`, no `fetch`**, para comprobar la IP real antes de conectar:
+  opción `lookup` de `http.request` con nuestra función, que resuelve con `dns.lookup(..., { all: true })` y rechaza
+  si **alguna** dirección no es pública; la conexión usa esas direcciones comprobadas (evita el *DNS rebinding*). Con
+  `autoSelectFamily` (activado por defecto desde Node 20) `net` llama a `lookup` con `all: true`; la función acepta
+  las dos firmas. `agent: false` (sin reutilizar conexiones), `signal` para el tiempo máximo. `http.request` no sigue
+  redirecciones: se siguen a mano (máx. 5) y cada salto se vuelve a comprobar antes de conectar ·
+  https://nodejs.org/api/http.html#httprequesturl-options-callback ·
+  https://nodejs.org/api/net.html#socketconnectoptions-connectlistener ·
+  https://nodejs.org/api/net.html#netgetdefaultautoselectfamily ·
+  https://nodejs.org/api/dns.html#dnslookuphostname-options-callback
+- 2026-12-05 · **Direcciones bloqueadas** con `net.BlockList` (rangos IANA de uso especial: 0/8, 10/8, 100.64/10,
+  127/8, 169.254/16, 172.16/12, 192.0.0/24, 192.0.2/24, 192.88.99/24, 192.168/16, 198.18/15, 198.51.100/24,
+  203.0.113/24, 224/4, 240/4; `::/96`, `64:ff9b:1::/48`, `100::/64`, `2001::/23`, `2001:db8::/32`, `fc00::/7`,
+  `fe80::/10`, `fec0::/10`, `ff00::/8`). `BlockList` compara las IPv4 mapeadas (`::ffff:a.b.c.d`) con las reglas IPv4
+  (ejemplo de la documentación, comprobado en local); para NAT64 (`64:ff9b::/96`) y 6to4 (`2002::/16`) se extrae y
+  comprueba la IPv4 incrustada. Además se rechazan nombres locales (`localhost`, sin punto, `.local`, `.internal`,
+  `.lan`, `.home.arpa`), URLs con usuario/contraseña y cualquier esquema que no sea http/https. Las IP «disfrazadas»
+  (`http://2130706433/`, `http://0x7f.1/`) las normaliza el parser de URL a `127.0.0.1` (WHATWG, comprobado en Node) ·
+  https://nodejs.org/api/net.html#class-netblocklist · https://url.spec.whatwg.org/#concept-ipv4-parser
+- 2026-12-05 · Límites: 15 s en total (redirecciones incluidas), 5 MiB (declarado, leído y **descomprimido**:
+  protege de bombas gzip), solo `text/html` o `application/xhtml+xml`, solo respuestas 2xx. Descompresión gzip,
+  deflate y br con `zlib` · https://nodejs.org/api/zlib.html
+- 2026-12-05 · **Análisis solo del HTML, con un tokenizador propio** (sin dependencias, ~150 líneas, determinista):
+  ignora comentarios; `script` y `style` son texto crudo, y con JavaScript activado también `noscript`, `iframe`,
+  `noembed`, `noframes`, `xmp`; el primer `<base href>` fija la base de las URL relativas. Reglas de carga y su
+  fuente: `preconnect` abre conexión (DNS+TCP+TLS) → cuenta; `dns-prefetch` solo resuelve DNS → «no confirmado»;
+  `prefetch` es una pista de baja prioridad → «condicional»; un `script` con `type` que no es JavaScript ni `module`
+  es un bloque de datos que no se descarga (lo usan las herramientas de cookies para bloquear) → «no confirmado»;
+  `nomodule` → «condicional»; `<noscript>` (el parser lo trata como texto con scripting activado) → «condicional»;
+  `<template>` es inerte → «no confirmado»; `loading="lazy"` → «condicional». Referencias de carácter (`&#104;`,
+  `&colon;`, `&sol;`…) decodificadas para que no oculten un dominio ·
+  https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/preconnect ·
+  https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/dns-prefetch ·
+  https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/prefetch ·
+  https://html.spec.whatwg.org/multipage/scripting.html#the-script-element ·
+  https://html.spec.whatwg.org/multipage/parsing.html (noscript con scripting activado) ·
+  https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/template ·
+  https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img#loading ·
+  https://html.spec.whatwg.org/multipage/syntax.html#elements-2 ·
+  https://html.spec.whatwg.org/multipage/semantics.html#the-base-element ·
+  https://html.spec.whatwg.org/multipage/named-characters.html
+- 2026-12-05 · **No exagerar:** las direcciones que solo aparecen dentro de un script en línea se listan aparte como
+  «no confirmadas» (podrían cargarse o no al ejecutarse); los espacios de nombres XML (`www.w3.org`…) se descartan;
+  los enlaces `<a href>`, `canonical`, formularios y JSON-LD no cuentan (el navegador no los pide al cargar). «Propio»
+  = mismo host o subdominio del host de la página sin `www.`; el resto es externo aunque pueda ser del mismo dueño
+  (sin la lista de sufijos públicos y sin DNS no se puede saber). Un host fuera del catálogo sale como «sin
+  clasificar» (riesgo `unknown`), nunca se adivina. El riesgo es una escala propia y orientativa (incluida en la
+  respuesta) y cada informe lleva `scope` (qué no ve el análisis) y `disclaimer` (no es asesoría legal).
+- 2026-12-05 · Catálogo: único dato jurídico citado, la sentencia del LG München I de 20-01-2022 (3 O 17493/20) sobre
+  Google Fonts. El resto de explicaciones son técnicas (qué tipo de servicio es).
+- 2026-12-05 · Textos para el agente en inglés (como la documentación generada). `full_report` repite la descarga y
+  el análisis; el `preview` del `PAYMENT_REQUIRED` solo da recuentos (lo que ya da gratis `quick_scan`).
+- 2026-12-05 · `tsconfig.json` incluye `examples` para que `npm run typecheck` también revise el ejemplo. Los tests
+  (`tests/rgpd-*.test.ts`) no usan Internet: servidor local en 127.0.0.1 con una política de prueba que solo permite
+  esa IP exacta y un DNS falso. Comprobado además a mano, con red: `ax-deploy test` sobre el ejemplo en verde
+  (quick_scan ~219 tokens; full_report → `PAYMENT_REQUIRED` con el enlace de Polar sandbox).
