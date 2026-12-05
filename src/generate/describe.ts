@@ -1,0 +1,122 @@
+import * as z from 'zod'
+import { assertToolList } from '../core/define-tool.js'
+import type { Tier, ToolDefinition } from '../core/types.js'
+
+/** JSON Schema (subconjunto que usamos para documentar). */
+export interface JsonSchema {
+  type?: string | string[]
+  format?: string
+  description?: string
+  enum?: unknown[]
+  const?: unknown
+  default?: unknown
+  examples?: unknown[]
+  items?: JsonSchema
+  properties?: Record<string, JsonSchema>
+  required?: string[]
+  anyOf?: JsonSchema[]
+  [k: string]: unknown
+}
+
+/** Lo que la documentación necesita saber de cada herramienta (sin el handler). */
+export interface ToolInfo {
+  name: string
+  tier: Tier
+  description: string
+  /** Esquema JSON de la entrada, tal como la envía el agente. */
+  inputSchema: JsonSchema
+  /** Ejemplo de entrada válido, deducido del esquema. */
+  example: Record<string, unknown>
+}
+
+/** Describe las herramientas para generar la documentación. Determinista: mismo input → mismo resultado. */
+export function describeTools(tools: readonly ToolDefinition[]): ToolInfo[] {
+  assertToolList(tools)
+  return tools.map((t) => {
+    const inputSchema = z.toJSONSchema(t.input, { io: 'input' }) as JsonSchema
+    const example = exampleFor(inputSchema)
+    return {
+      name: t.name,
+      tier: t.tier,
+      description: t.description,
+      inputSchema,
+      example: isRecord(example) ? example : {},
+    }
+  })
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+/**
+ * Valor de ejemplo para un esquema. Usa, por orden: `examples` (en Zod, `.meta({ examples: [...] })`),
+ * `default`, `const`, el primer `enum` y, si no hay nada, un valor genérico según tipo y formato.
+ */
+export function exampleFor(s: JsonSchema): unknown {
+  if (Array.isArray(s.examples) && s.examples.length > 0) return s.examples[0]
+  if (s.default !== undefined) return s.default
+  if (s.const !== undefined) return s.const
+  if (Array.isArray(s.enum) && s.enum.length > 0) return s.enum[0]
+  if (Array.isArray(s.anyOf) && s.anyOf[0]) return exampleFor(s.anyOf[0])
+  const type = Array.isArray(s.type) ? s.type[0] : s.type
+  switch (type) {
+    case 'string':
+      return stringExample(s.format)
+    case 'integer':
+    case 'number':
+      return typeof s.minimum === 'number' ? s.minimum : 1
+    case 'boolean':
+      return true
+    case 'null':
+      return null
+    case 'array':
+      return s.items ? [exampleFor(s.items)] : []
+    case 'object': {
+      const out: Record<string, unknown> = {}
+      const required = new Set(s.required ?? [])
+      for (const [k, v] of Object.entries(s.properties ?? {})) {
+        const hasHint = Array.isArray(v.examples) && v.examples.length > 0
+        if (required.has(k) || hasHint) out[k] = exampleFor(v)
+      }
+      return out
+    }
+    default:
+      return null
+  }
+}
+
+function stringExample(format: string | undefined): string {
+  switch (format) {
+    case 'uri':
+    case 'url':
+      return 'https://example.com'
+    case 'email':
+      return 'user@example.com'
+    case 'date-time':
+      return '2026-01-01T00:00:00Z'
+    case 'date':
+      return '2026-01-01'
+    case 'uuid':
+      return '00000000-0000-4000-8000-000000000000'
+    default:
+      return 'text'
+  }
+}
+
+/** Una línea por parámetro: `- url (string, uri, required): descripción`. */
+export function describeParams(schema: JsonSchema): string[] {
+  const required = new Set(schema.required ?? [])
+  return Object.entries(schema.properties ?? {}).map(([name, p]) => {
+    const type = Array.isArray(p.type) ? p.type.join(' | ') : (p.type ?? (p.enum ? 'enum' : 'any'))
+    const bits = [type, p.format, required.has(name) ? 'required' : 'optional'].filter(Boolean).join(', ')
+    const enumNote = Array.isArray(p.enum) ? ` One of: ${p.enum.map((v) => JSON.stringify(v)).join(', ')}.` : ''
+    const desc = p.description ? `: ${p.description}` : ''
+    return `- \`${name}\` (${bits})${desc}${enumNote}`
+  })
+}
+
+/** Nombre del ejecutable: la parte sin ámbito del nombre npm (`@a/b` → `b`). */
+export function binName(packageName: string): string {
+  return packageName.split('/').pop() ?? packageName
+}

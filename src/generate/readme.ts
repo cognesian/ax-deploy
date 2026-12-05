@@ -1,0 +1,64 @@
+import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
+import { binName, describeParams, type ToolInfo } from './describe.js'
+
+/** Genera el `README.md` del paquete: qué hace, cómo instalarlo y cada herramienta con su input y un ejemplo. */
+export function readmeMd(config: AxConfig, tools: readonly ToolInfo[]): string {
+  const bin = binName(config.name)
+  const lines: string[] = [
+    `# ${config.title ?? config.name}`,
+    '',
+    config.description,
+    '',
+    `MCP server (stdio) published on npm as \`${config.name}\` and in the Official MCP Registry as \`${config.mcpName}\`.`,
+    '',
+    '## Install',
+    '',
+    'Claude Code:',
+    '',
+    '```bash',
+    `claude mcp add --transport stdio ${bin} -- npx -y ${config.name}`,
+    '```',
+    '',
+    'Other MCP clients (`mcpServers` JSON):',
+    '',
+    '```json',
+    JSON.stringify({ mcpServers: { [bin]: { command: 'npx', args: ['-y', config.name] } } }, null, 2),
+    '```',
+    '',
+    '## Tools',
+    '',
+    '| Tool | Tier | What it does |',
+    '|---|---|---|',
+    ...tools.map((t) => `| \`${t.name}\` | ${t.tier} | ${t.description.replace(/\|/g, '\\|').replace(/\n/g, ' ')} |`),
+    '',
+  ]
+  for (const t of tools) {
+    lines.push(`### ${t.name}`, '')
+    const params = describeParams(t.inputSchema)
+    if (params.length) lines.push(...params, '')
+    lines.push('```json', JSON.stringify(t.example), '```', '')
+  }
+  if (tools.some((t) => t.tier === 'paid')) {
+    lines.push(
+      '## Paid tools',
+      '',
+      `Set your license key in the \`${LICENSE_ENV_VAR}\` environment variable of the MCP server and restart it.`,
+      '',
+    )
+  }
+  lines.push(
+    '## Audit receipt',
+    '',
+    'Every response includes `audit_receipt`: `input_hash` (SHA-256 of the input as canonical JSON, RFC 8785),',
+    '`ruleset_version`, `timestamp_utc`, `tool` and `package_version`.',
+    '',
+  )
+  if (config.license) lines.push('## License', '', config.license, '')
+  lines.push(
+    'Third-party licenses of the bundled libraries: [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).',
+    '',
+    'Built with [AX-Deploy](https://www.npmjs.com/package/ax-deploy).',
+    '',
+  )
+  return lines.join('\n')
+}

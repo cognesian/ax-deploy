@@ -44,3 +44,73 @@ Formato: fecha · decisión · fuente consultada (URL).
   fija). Esquema estricto: rechaza campos desconocidos, para que nadie meta un secreto por error. `mcpName` y los datos
   de Polar se añadirán en 0.3 y 0.4, tras verificar su documentación.
 - 2026-12-05 · Licencia del comprador leída solo de `AX_LICENSE_KEY` (§5); nunca se registra ni se escribe.
+
+## Paso 0.3 · Generador y comando `build`
+
+- 2026-12-05 · **SDK MCP v2 en lugar de `@modelcontextprotocol/sdk`** (aprobado por Armando). La documentación oficial
+  dice que `@modelcontextprotocol/sdk` 1.x es la línea de mantenimiento (arreglos hasta ~6 meses después del
+  2026-07-27) y que la v2 estable va en paquetes separados. Uso `@modelcontextprotocol/server ^2.4.0` (licencia
+  Apache-2.0). SPEC §3.1 y §9 y AGENTS.md actualizados · `README.md` del paquete 1.32.2 ·
+  https://ts.sdk.modelcontextprotocol.io/v2/ · https://ts.sdk.modelcontextprotocol.io/v2/servers/tools.md ·
+  https://ts.sdk.modelcontextprotocol.io/v2/serving/stdio.md
+- 2026-12-05 · **Compatibilidad con clientes antiguos** (condición de Armando, la prueba final es con Claude Code):
+  `serveStdio(factory, { legacy: 'serve' })` atiende en la misma conexión a clientes 2026-07-28 y a los de la época
+  2025 (`initialize`). Es el valor por defecto, pero lo dejo explícito. Probado en `tests/server.test.ts` con: SDK v2
+  en modo moderno (`versionNegotiation: { mode: { pin: '2026-07-28' } }`), SDK v2 con el saludo clásico, SDK v1
+  1.32.2 (solo como dependencia de desarrollo para el test) y JSON-RPC a mano con 2024-11-05, 2025-03-26, 2025-06-18 y
+  2025-11-25 · https://ts.sdk.modelcontextprotocol.io/v2/serving/legacy-clients.md ·
+  https://ts.sdk.modelcontextprotocol.io/v2/migration/support-2026-07-28.md
+- 2026-12-05 · `registerTool(nombre, { description, inputSchema: z.object(...) }, handler)`: el SDK valida los
+  argumentos con el esquema Zod antes del handler y devuelve `isError: true` si no cuadran. Cada respuesta lleva
+  `structuredContent` (`{ result, audit_receipt }`) y el mismo JSON como texto para clientes que solo leen texto.
+  Un fallo del handler se devuelve como `isError: true` con `{ status: 'ERROR', message, audit_receipt }` ·
+  https://ts.sdk.modelcontextprotocol.io/v2/servers/errors.md
+- 2026-12-05 · El `input_hash` del recibo se calcula sobre el input **ya validado** por Zod (lo que realmente recibe la
+  herramienta).
+- 2026-12-05 · **Herramientas `paid` en 0.3:** nunca se ejecutan; devuelven `isError` con `status: 'UNAVAILABLE'`
+  hasta que el paso 0.4 añada Polar y `PAYMENT_REQUIRED`. Así una herramienta de pago no puede salir gratis por error.
+- 2026-12-05 · Nombres de herramienta: la especificación MCP 2025-11-25 recomienda 1–128 caracteres de
+  `A-Za-z0-9_-.`; nuestra regla `^[a-z][a-z0-9_]{0,63}$` es un subconjunto, se mantiene ·
+  https://modelcontextprotocol.io/specification/2025-11-25/server/tools.md
+- 2026-12-05 · **esbuild `^0.28.2`** (aprobado por Armando) empaqueta `ax.tools.ts` + runtime + SDK + zod en un único
+  `server.js` ESM para Node 22, sin dependencias: `npx` arranca rápido y el comprador no instala nada más. Opciones:
+  `bundle`, `platform: 'node'`, `format: 'esm'`, `target: 'node22'`, `banner` con el shebang y `createRequire`
+  (para librerías CJS), `legalComments: 'eof'` (conserva los comentarios `@license`), `metafile` + `absPaths` para
+  saber qué paquetes entran. `import 'ax-deploy'` del constructor se resuelve (alias) a la misma copia que ejecuta el
+  CLI. Sin minificar, para que el código sea auditable · https://esbuild.github.io/api/
+- 2026-12-05 · **Licencias de terceros** (condición de Armando): `build` genera `THIRD_PARTY_NOTICES.txt` con cada
+  paquete de `node_modules` que entró en `server.js` (según el metafile de esbuild) más ax-deploy, con su versión,
+  licencia y el texto completo de sus archivos LICENSE / COPYING / NOTICE. Hoy: `@modelcontextprotocol/core` y
+  `/server` (Apache-2.0), `zod` (MIT) y `ax-deploy` (Apache-2.0).
+- 2026-12-05 · Para describir las herramientas (docs) `build` empaqueta `ax.tools.ts` en un archivo temporal, lo importa
+  y usa `z.toJSONSchema(input, { io: 'input' })`. Ejemplo de input: `examples` del esquema (en Zod,
+  `.meta({ examples: [...] })`), `default`, `const`, primer `enum` o un valor genérico por tipo · https://zod.dev/json-schema
+- 2026-12-05 · **server.json** con el esquema oficial vigente `2025-12-11` (el changelog solo tiene un borrador sin
+  publicar por encima): `name` = `mcpName`, paquete npm en `https://registry.npmjs.org` (el único que admite el
+  registro), `transport: stdio`, `runtimeHint: npx` y, si hay herramientas de pago, `AX_LICENSE_KEY` como variable
+  opcional y secreta. El test lo valida con ajv contra una copia del esquema oficial en
+  `tests/fixtures/server.schema.2025-12-11.json` ·
+  https://github.com/modelcontextprotocol/registry/blob/main/docs/reference/server-json/generic-server-json.md ·
+  https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json ·
+  https://github.com/modelcontextprotocol/registry/blob/main/docs/reference/server-json/official-registry-requirements.md
+- 2026-12-05 · `ax.config.json` gana `mcpName` (obligatorio, `io.github.<usuario>/<servidor>`), `title`, `license` y
+  `repository` (opcionales). `description` baja a 100 caracteres, el máximo de server.json. El registro comprueba que
+  `mcpName` del package.json coincide con `name` de server.json ·
+  https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/package-types.mdx
+- 2026-12-05 · `package.json` generado: sin dependencias, `bin` con la parte sin ámbito del nombre (lo que ejecuta
+  `npx -y <paquete>`), `mcpName`, `engines.node >=22.12.0` y `files` limitado a lo generado.
+- 2026-12-05 · **llms.txt** según https://llmstxt.org: H1 con el nombre, cita con el resumen y bloques con H3 (H2 queda
+  para listas de enlaces, que de momento no hay).
+- 2026-12-05 · **SKILL.md** según https://agentskills.io/specification: frontmatter `name` (minúsculas, dígitos y
+  guiones, máx. 64, igual al nombre de su carpeta) y `description` (máx. 1024, qué hace y cuándo usarla). Por eso va en
+  `ax-dist/skills/<nombre>/SKILL.md`.
+- 2026-12-05 · Comando de instalación en Claude Code: `claude mcp add --transport stdio <nombre> -- npx -y <paquete>`;
+  para otros clientes, el bloque JSON `mcpServers` · https://code.claude.com/docs/en/mcp.md
+- 2026-12-05 · La documentación generada (llms.txt, SKILL.md, README) va en inglés para llegar a cualquier agente y al
+  registro; las descripciones son las que escribe el constructor. Se puede cambiar si Armando prefiere español.
+- 2026-12-05 · **commander `^15.1.0`** (pide Node ≥ 22.12, igual que el proyecto): `new Command()`, `.command()`,
+  `.option()`, `.action()` y `parseAsync()` · README del paquete.
+- 2026-12-05 · Seguridad de `build`: la carpeta de salida no puede ser el proyecto ni contenerlo, y solo se vacía si está
+  vacía o tiene la marca `.ax-deploy-build` que deja el propio `build`.
+- 2026-12-05 · `tsconfig.json` mapea `ax-deploy` a `src/index.ts` (`paths`) para que el typecheck entienda el proyecto
+  de prueba `tests/fixtures/demo`; en `build`, esbuild lo resuelve con su `alias`.

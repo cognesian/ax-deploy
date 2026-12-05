@@ -33,7 +33,7 @@ Nada de la columna derecha se programa en la v1, ni como esqueleto vacío.
 ## 3. Reglas innegociables
 
 1. **Verifica antes de programar.** Antes de escribir código contra una API, SDK o formato externo
-   (`@modelcontextprotocol/sdk`, `server.json`, `mcp-publisher`, API y licencias de Polar), lee su documentación
+   (SDK MCP v2 `@modelcontextprotocol/server`, `server.json`, `mcp-publisher`, API y licencias de Polar), lee su documentación
    oficial actual y anota la URL en `docs/decisiones.md`. Si esta especificación no coincide con la documentación
    real, **para y avisa**; no inventes la API.
 2. **Determinismo fuera del LLM.** Empaquetado, validación (Zod), recibo y verificación de licencia son código
@@ -144,7 +144,8 @@ Determinista, útil para cualquier web europea y primera pieza de la futura Suit
 
 - **0.1 Base:** repo, `package.json`, `tsconfig.json`, `AGENTS.md`, licencia, `core/types.ts` y `defineTool()`.
 - **0.2 Recibo y configuración:** `receipt.ts` (SHA-256 determinista y reproducible) y `config.ts`.
-- **0.3 Generador:** servidor MCP por stdio (`@modelcontextprotocol/sdk`), `server.json`, `llms.txt`, `SKILL.md`,
+- **0.3 Generador:** servidor MCP por stdio (SDK MCP v2, `@modelcontextprotocol/server`; cambio aprobado
+  el 2026-12-05, ver `docs/decisiones.md`), `server.json`, `llms.txt`, `SKILL.md`,
   `README.md`. Comando `build`.
 - **0.4 Cobro:** `BillingAdapter` + adaptador Polar + `PAYMENT_REQUIRED`.
 - **0.5 Comandos `init`, `test` y `publish`** (ensayo por defecto, confirmación humana para publicar).

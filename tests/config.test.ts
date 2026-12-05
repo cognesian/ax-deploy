@@ -4,7 +4,12 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CONFIG_FILE, loadConfig, parseConfig, readLicenseKey } from '../src/core/config.js'
 
-const base = { name: 'rgpd-asset-check', version: '0.1.0', description: 'Detecta fugas de IP a terceros.' }
+const base = {
+  name: 'rgpd-asset-check',
+  version: '0.1.0',
+  description: 'Detecta fugas de IP a terceros.',
+  mcpName: 'io.github.cognesian/rgpd-asset-check',
+}
 
 describe('parseConfig', () => {
   it('aplica valores por defecto', () => {
@@ -14,6 +19,13 @@ describe('parseConfig', () => {
   it('rechaza nombres npm y versiones no válidos', () => {
     expect(() => parseConfig({ ...base, name: 'Mayúsculas' })).toThrow(/npm/)
     expect(() => parseConfig({ ...base, version: 'v1' })).toThrow(/semántica/)
+  })
+
+  it('valida mcpName, descripción corta y repositorio de GitHub', () => {
+    expect(() => parseConfig({ ...base, mcpName: 'com.example/x' })).toThrow(/io\.github/)
+    expect(() => parseConfig({ ...base, description: 'x'.repeat(101) })).toThrow(/100/)
+    expect(() => parseConfig({ ...base, repository: 'http://github.com/a/b' })).toThrow()
+    expect(parseConfig({ ...base, repository: 'https://github.com/a/b' }).repository).toBe('https://github.com/a/b')
   })
 
   it('rechaza campos desconocidos (p. ej. un secreto metido por error)', () => {

@@ -21,7 +21,8 @@ Solo la v1 del §2 de `docs/SPEC.md` (columna izquierda). Lo de la columna derec
 
 ## Stack
 
-TypeScript 5, Node 22+, ESM · `commander` + `@clack/prompts` · `zod` · `@modelcontextprotocol/sdk` · `vitest`.
+TypeScript 5, Node 22+, ESM · `commander` + `@clack/prompts` · `zod` · `@modelcontextprotocol/server` (SDK MCP v2) ·
+`esbuild` · `vitest`.
 Licencia Apache-2.0.
 
 ## Comandos

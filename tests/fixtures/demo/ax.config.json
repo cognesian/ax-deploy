@@ -1,0 +1,10 @@
+{
+  "name": "ax-demo-server",
+  "version": "1.2.3",
+  "description": "Servidor de prueba de ax-deploy.",
+  "mcpName": "io.github.cognesian/ax-demo-server",
+  "title": "AX Demo",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/cognesian/ax-deploy",
+  "rulesetVersion": "2026.12"
+}

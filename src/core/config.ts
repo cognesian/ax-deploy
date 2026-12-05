@@ -10,7 +10,7 @@ export const LICENSE_ENV_VAR = 'AX_LICENSE_KEY'
 
 /**
  * Configuración del proyecto del constructor. Solo datos públicos: los secretos nunca van aquí (§3.4).
- * Los campos del registro MCP (`mcpName`) y de Polar se añadirán en 0.3 y 0.4, tras verificar su documentación.
+ * Los datos de Polar se añadirán en 0.4, tras verificar su documentación.
  */
 export const AxConfigSchema = z.strictObject({
   /** Nombre del paquete npm que se generará. */
@@ -20,7 +20,24 @@ export const AxConfigSchema = z.strictObject({
     .max(214)
     .regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/, 'Nombre de paquete npm no válido.'),
   version: z.string().regex(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/, 'Usa versión semántica, p. ej. 1.0.0.'),
-  description: z.string().trim().min(1).max(500),
+  /** Máx. 100 caracteres: es el límite de `description` en server.json (esquema 2025-12-11). */
+  description: z.string().trim().min(1).max(100, 'Máximo 100 caracteres (límite del Official MCP Registry).'),
+  /**
+   * Nombre en el Official MCP Registry, ligado a tu GitHub: `io.github.<usuario>/<servidor>` (§6).
+   * Se copia como `mcpName` en el package.json generado y como `name` en server.json.
+   */
+  mcpName: z
+    .string()
+    .max(200)
+    .regex(/^io\.github\.[A-Za-z0-9-]+\/[a-zA-Z0-9._-]+$/, 'Usa io.github.<usuario>/<servidor>.'),
+  /** Nombre visible (opcional, máx. 100). */
+  title: z.string().trim().min(1).max(100).optional(),
+  /** Licencia del paquete generado, como identificador SPDX (p. ej. MIT, Apache-2.0). */
+  license: z.string().min(1).optional(),
+  /** URL pública del repositorio de GitHub del servidor (opcional). */
+  repository: z
+    .url({ protocol: /^https$/, hostname: /^github\.com$/ })
+    .optional(),
   /** Versión de las reglas de negocio; va en cada `audit_receipt`. */
   rulesetVersion: z.string().min(1).default('1'),
   /** Archivo con las herramientas declaradas con defineTool(). */

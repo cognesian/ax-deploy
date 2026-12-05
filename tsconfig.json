@@ -14,7 +14,8 @@
     "declaration": true,
     "sourceMap": true,
     "rootDir": ".",
-    "outDir": "dist"
+    "outDir": "dist",
+    "paths": { "ax-deploy": ["./src/index.ts"] }
   },
   "include": ["src", "tests"]
 }
