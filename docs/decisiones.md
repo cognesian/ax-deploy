@@ -160,3 +160,53 @@ Formato: fecha · decisión · fuente consultada (URL).
   puede saltarse la comprobación. Es aceptable en la v1; el modo remoto/serverless queda para después (§2).
 - 2026-12-05 · Prueba opcional contra el sandbox real: `AX_TEST_POLAR_ORG_ID` (y `AX_TEST_POLAR_LICENSE_KEY` con una
   licencia de prueba) activan dos tests en `tests/billing.test.ts`; sin ellas se saltan y no se usa la red.
+
+## Paso 0.5 · Comandos `init`, `test` y `publish`
+
+- 2026-12-05 · **@clack/prompts `^1.9.0`** (MIT, Node ≥ 20.12) para el asistente de `init`: `intro`, `text` con
+  `validate`, `confirm`, `note`, `isCancel` + `cancel` y `outro` · README del paquete 1.9.0
+  (https://www.npmjs.com/package/@clack/prompts).
+- 2026-12-05 · `init` solo pide datos públicos (nombre npm, descripción ≤ 100, usuario de GitHub, licencia y, si hay
+  herramientas de pago, `organizationId`, `checkoutUrl`, `benefitId` opcional y si es sandbox). **No pide ningún token
+  de Polar ni llama a su API**: los IDs se copian del panel. `mcpName` = `io.github.<usuario>/<nombre sin ámbito>`.
+  Valida con el mismo esquema Zod que `build`. No sobrescribe `ax.config.json` sin `--force` y nunca toca un
+  `ax.tools.ts` existente; si no existe, deja una plantilla (una herramienta gratis y, con cobro, una de pago).
+  La lógica que escribe (`writeInitFiles`) está separada del asistente para poder probarla.
+- 2026-12-05 · **`test` usa `@modelcontextprotocol/client ^2.4.0`** (pasa de dependencia de desarrollo a dependencia
+  normal): `Client` + `StdioClientTransport({ command, args, cwd, env, stderr: 'pipe' })`, `listTools()` y
+  `callTool()` con `timeout` · https://ts.sdk.modelcontextprotocol.io/v2/ · tipos de `dist/stdio.d.mts` del paquete.
+- 2026-12-05 · `test` siempre ejecuta `build` antes (se prueba exactamente lo que se publicaría). Arranca el servidor
+  con el entorno del constructor **sin** `AX_LICENSE_KEY` (así las de pago deben dar `PAYMENT_REQUIRED` y no se usa la
+  red para el cobro); `--with-license` la pasa y espera que funcionen. Cada herramienta se llama con el ejemplo que ya
+  deduce `build` del esquema. Comprueba: lista de herramientas, resultado o `PAYMENT_REQUIRED` con `checkout_url` https,
+  `preview` e instrucciones, y el `audit_receipt` (formato, `tool`, `package_version`). El `input_hash` solo se
+  comprueba en formato porque se calcula sobre el input ya validado (Zod puede añadir valores por defecto).
+- 2026-12-05 · Aviso de respuesta larga (§6): estimación de **~4 caracteres por token** sobre el texto de la
+  respuesta; aviso si pasa de 1.500. Es una aproximación sin tokenizador (AX-Deploy no llama a ningún LLM).
+- 2026-12-05 · **`publish`: ensayo por defecto** (§3.5). Orden: `build` + `test` (en rojo → no se publica);
+  `npm whoami` (sesión); `npm view <nombre>@<versión> version --json` (si existe, no se puede reutilizar la versión);
+  `npm publish --dry-run --json --access public` (lista de archivos y tamaño; no cambia nada); `mcp-publisher --help`
+  (instalado), `mcp-publisher validate server.json` y que exista `~/.config/mcp-publisher/token.json` (solo se mira
+  si existe; **nunca se lee**). Después enseña el resumen y los comandos que ejecutaría.
+- 2026-12-05 · Publicación real solo con `--confirm` o con un «sí» en la terminal (pregunta con valor por defecto
+  «no»), y nunca si alguna comprobación falla. `--dry-run` gana a `--confirm`. Sin terminal interactiva y sin
+  `--confirm`, nunca publica. Orden: `npm publish --access public` y después `mcp-publisher publish server.json`
+  (el registro solo guarda metadatos y verifica `mcpName` en el paquete ya publicado); si npm falla no se toca el
+  registro. Los dos comandos heredan la terminal para que npm pueda pedir el código 2FA (`--otp`) y no se registra su
+  salida. Los programas se ejecutan sin shell.
+- 2026-12-05 · Comprobado en este ordenador (solo lectura): `npm whoami` sin sesión → código 1 y `ENEEDAUTH`;
+  `npm view` de un paquete o versión inexistente → código 1 y `E404` en la salida JSON; `npm publish --dry-run --json`
+  (npm 11.8.0) funciona sin sesión y devuelve `{ id, name, version, size, files: [{ path, size, mode }], … }`.
+  `mcp-publisher` no está instalado aquí: el ensayo lo señala como fallo. Ninguna de estas pruebas publicó nada ·
+  https://docs.npmjs.com/cli/v11/commands/npm-publish · https://docs.npmjs.com/cli/v11/commands/npm-whoami ·
+  https://docs.npmjs.com/cli/v11/commands/npm-view · https://docs.npmjs.com/cli/v11/commands/npm-pack
+- 2026-12-05 · **mcp-publisher** (última versión del proyecto del registro: v1.8.21): comandos `init`, `login`
+  (`github`, `github-oidc`, `dns`, `http`, `none`), `logout`, `publish [ruta]`, `status` y `validate [archivo]`
+  (valida server.json sin publicar). No tiene `--dry-run`; por eso el ensayo usa `validate`. Sesión guardada en
+  `~/.config/mcp-publisher/token.json`. Instalación: `brew install mcp-publisher` o binario de las releases ·
+  https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx ·
+  https://github.com/modelcontextprotocol/registry/blob/main/docs/reference/cli/commands.md ·
+  https://github.com/modelcontextprotocol/registry/releases/latest
+- 2026-12-05 · Tests de `publish` con un ejecutor falso: nunca llaman a npm ni a mcp-publisher de verdad. Comprueban
+  que el ensayo, el «no», `--dry-run` + `--confirm` y cualquier comprobación fallida no ejecutan ningún comando de
+  publicación, y que con `--confirm` el orden es npm → registro.

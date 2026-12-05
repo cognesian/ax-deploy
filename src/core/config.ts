@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as z from 'zod'
 
-/** Nombre del archivo de configuración en el proyecto del constructor (lo creará `init` en el paso 0.5). */
+/** Nombre del archivo de configuración en el proyecto del constructor (lo crea `ax-deploy init`). */
 export const CONFIG_FILE = 'ax.config.json'
 
 import { PolarBillingSchema } from '../billing/polar.js'
