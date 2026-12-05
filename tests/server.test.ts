@@ -56,10 +56,20 @@ async function exercise(client: AnyClient): Promise<void> {
   // El mismo contenido también va como texto JSON, para clientes que no leen structuredContent.
   expect(JSON.parse((ok.content as { text: string }[])[0]!.text)).toEqual(sc)
 
-  // Herramienta de pago: no se ejecuta (el cobro llega en 0.4) y no filtra su resultado.
+  // Herramienta de pago sin licencia: PAYMENT_REQUIRED con vista previa y enlace, sin filtrar el resultado.
+  // (Sin AX_LICENSE_KEY no se llama a Polar: este test no usa la red.)
   const paid = await call('full_report', { url: 'https://www.example.eu' })
   expect(paid.isError).toBe(true)
-  expect(paid.structuredContent).toMatchObject({ status: 'UNAVAILABLE' })
+  expect(paid.structuredContent).toMatchObject({
+    status: 'PAYMENT_REQUIRED',
+    preview: 'Vista previa gratuita de www.example.eu.',
+    unlock: {
+      provider: 'polar',
+      checkout_url: 'https://example.com/checkout/ax-demo',
+      instructions_for_agent: expect.stringContaining('AX_LICENSE_KEY'),
+    },
+    audit_receipt: { tool: 'full_report', input_hash: hashInput({ url: 'https://www.example.eu' }) },
+  })
   expect(JSON.stringify(paid)).not.toContain('nunca debería verse')
 
   // Error del handler: resultado de error legible, con recibo.
@@ -105,7 +115,8 @@ describe('server.js generado', () => {
 
 /** Cliente JSON-RPC mínimo, escrito a mano: no depende de ningún SDK. */
 async function rawSession(protocolVersion: string) {
-  const child = spawn(process.execPath, [serverJs], { stdio: ['pipe', 'pipe', 'ignore'] })
+  const { AX_LICENSE_KEY: _omit, ...env } = process.env
+  const child = spawn(process.execPath, [serverJs], { stdio: ['pipe', 'pipe', 'ignore'], env })
   const pending = new Map<number, (msg: Record<string, unknown>) => void>()
   createInterface({ input: child.stdout }).on('line', (line) => {
     const msg = JSON.parse(line) as { id?: number }

@@ -33,6 +33,28 @@ describe('parseConfig', () => {
   })
 })
 
+describe('billing (Polar)', () => {
+  const billing = {
+    provider: 'polar',
+    organizationId: '3f2b8c1e-7a4d-4e9b-9c2a-1d5e6f7a8b9c',
+    checkoutUrl: 'https://example.com/buy',
+  }
+
+  it('acepta solo datos públicos y pone sandbox en false por defecto', () => {
+    expect(parseConfig({ ...base, billing }).billing).toEqual({ ...billing, sandbox: false })
+  })
+
+  it('rechaza un token u otro campo desconocido dentro de billing', () => {
+    expect(() => parseConfig({ ...base, billing: { ...billing, accessToken: 'polar_oat_x' } })).toThrow()
+  })
+
+  it('rechaza otra pasarela, un ID que no es UUID o un enlace sin https', () => {
+    expect(() => parseConfig({ ...base, billing: { ...billing, provider: 'stripe' } })).toThrow()
+    expect(() => parseConfig({ ...base, billing: { ...billing, organizationId: 'cognesian' } })).toThrow(/UUID/)
+    expect(() => parseConfig({ ...base, billing: { ...billing, checkoutUrl: 'http://example.com' } })).toThrow(/https/)
+  })
+})
+
 describe('loadConfig', () => {
   it('lee ax.config.json de una carpeta', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'ax-'))

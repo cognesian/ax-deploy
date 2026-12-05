@@ -1,5 +1,14 @@
 import * as z from 'zod'
 
+/** Variable de entorno donde el comprador guarda su licencia (§5). */
+export const LICENSE_ENV_VAR = 'AX_LICENSE_KEY'
+
+/** Lee la licencia del comprador desde el entorno. Nunca la registra ni la escribe en disco. */
+export function readLicenseKey(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const v = env[LICENSE_ENV_VAR]?.trim()
+  return v ? v : undefined
+}
+
 /** Nivel de una herramienta: gratis o de pago. */
 export const TierSchema = z.enum(['free', 'paid'])
 export type Tier = z.infer<typeof TierSchema>
@@ -22,6 +31,11 @@ export interface ToolSpec<I extends ToolInputSchema = ToolInputSchema, O = unkno
   description: string
   input: I
   handler: (input: z.output<I>) => Promise<O> | O
+  /**
+   * Solo para herramientas `paid`: resumen corto y gratuito que acompaña a `PAYMENT_REQUIRED` (§5), p. ej.
+   * «Detectados 4 recursos externos». No debe revelar lo que se vende.
+   */
+  preview?: (input: z.output<I>) => Promise<string> | string
 }
 
 /** Herramienta ya validada por `defineTool()`. */

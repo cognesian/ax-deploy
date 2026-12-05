@@ -65,7 +65,9 @@ export function skillMd(config: AxConfig, tools: readonly ToolInfo[]): string {
     body.push(
       '## Paid tools',
       '',
-      `Paid tools need a license key in \`${LICENSE_ENV_VAR}\`. Without it they do not run; tell the user.`,
+      `Paid tools need a license key in \`${LICENSE_ENV_VAR}\`. Without a valid key they return`,
+      '`status: "PAYMENT_REQUIRED"` with `unlock.checkout_url` and `unlock.instructions_for_agent`: show the link',
+      'to the user and follow the instructions. Never invent a license key.',
       '',
     )
   }

@@ -56,6 +56,13 @@ describe('defineTool', () => {
     ).toThrow(/z\.object/)
   })
 
+  it('acepta preview solo en herramientas de pago', async () => {
+    const base = { name: 'a', description: 'x', input: z.object({ n: z.number() }), handler: () => 1 }
+    const t = defineTool({ ...base, tier: 'paid', preview: ({ n }) => `n=${n}` })
+    expect(t.preview?.({ n: 2 })).toBe('n=2')
+    expect(() => defineTool({ ...base, tier: 'free', preview: () => 'x' })).toThrow(/paid/)
+  })
+
   it('assertToolList detecta nombres repetidos', () => {
     expect(() => assertToolList([ok(), ok()])).toThrow(/repetido/)
     expect(() => assertToolList([ok()])).not.toThrow()

@@ -114,3 +114,49 @@ Formato: fecha · decisión · fuente consultada (URL).
   vacía o tiene la marca `.ax-deploy-build` que deja el propio `build`.
 - 2026-12-05 · `tsconfig.json` mapea `ax-deploy` a `src/index.ts` (`paths`) para que el typecheck entienda el proyecto
   de prueba `tests/fixtures/demo`; en `build`, esbuild lo resuelve con su `alias`.
+
+## Paso 0.4 · Cobro (Polar)
+
+- 2026-12-05 · **Validación de licencias sin token secreto (condición de Armando).** El servidor generado corre en el
+  ordenador del comprador, así que no puede llevar ninguna clave de Polar. Polar tiene un endpoint público para eso:
+  `POST /v1/customer-portal/license-keys/validate`. Su documentación dice que no requiere autenticación y que se puede
+  usar en un cliente público (app de escritorio o móvil); en el OpenAPI (versión 2026-10) no tiene `security`. Cuerpo
+  obligatorio: `key` + `organization_id` (UUID, público); opcionales `benefit_id`, `customer_id`, `activation_id`,
+  `increment_usage`, `conditions`. Comprobado además en vivo contra el sandbox sin token: una clave inventada da 404
+  `ResourceNotFound` (no 401) · https://polar.sh/docs/api-reference/customer-portal/license-keys/validate ·
+  https://api.polar.sh/openapi.json
+- 2026-12-05 · Respuesta 200 (`ValidatedLicenseKey`): `status` siempre `granted`, más `organization_id`, `benefit_id`,
+  `expires_at` (null en suscripciones), `usage`, `validations`… Errores: **404** si la clave no existe, está revocada,
+  desactivada o caducada, o no casa el beneficio/cliente; 422 validación; 400 solo con `increment_usage` (no lo
+  usamos). Aun así comprobamos en local `status`, organización, beneficio y `expires_at` (doble seguro) ·
+  https://polar.sh/docs/features/benefits/license-keys
+- 2026-12-05 · Las **activaciones** (límite de dispositivos) son opcionales en Polar; en la v1 no las usamos, solo
+  `validate` · https://polar.sh/docs/api-reference/customer-portal/license-keys/activate
+- 2026-12-05 · URL base: producción `https://api.polar.sh`, sandbox `https://sandbox-api.polar.sh` (entornos aislados).
+  `billing.sandbox: true` usa el sandbox. Límite de los endpoints sin autenticación: **3 peticiones/segundo**; por eso
+  el resultado se guarda en caché en el proceso (válida: 1 h; no válida: 10 min; fallo de red: no se guarda) y dos
+  llamadas simultáneas comparten una sola petición. Tiempo máximo de espera: 10 s ·
+  https://polar.sh/docs/api-reference/introduction · https://polar.sh/docs/integrate/sandbox
+- 2026-12-05 · **Enlace de compra:** Checkout Link de Polar (URL permanente que abre un checkout nuevo en cada visita;
+  se crea en el panel, Catalog → Checkout Links). La documentación no fija un formato de URL, así que `checkoutUrl`
+  solo exige `https` · https://polar.sh/docs/features/checkout/links
+- 2026-12-05 · `ax.config.json` gana `billing` (opcional, obligatorio si hay herramientas `paid`; `build` falla si
+  falta): `{ provider: 'polar', organizationId, checkoutUrl, benefitId?, sandbox? }`. Estricto: un campo de más (p. ej.
+  un token) es un error. `benefitId` recomendado: evita que una licencia de otro producto de la misma organización
+  desbloquee este. El token de Polar del constructor (si lo necesita en `init`, paso 0.5) irá solo en variables de
+  entorno, nunca aquí.
+- 2026-12-05 · `BillingAdapter` como en el §5, con un añadido opcional: `verifyAuthorization` devuelve también
+  `reason` (`missing` | `invalid` | `unavailable`) para distinguir «no ha pagado» de «Polar no responde». Si Polar no
+  responde se devuelve `status: 'ERROR'` (sin enlace de compra: no se le pide pagar otra vez).
+- 2026-12-05 · `PAYMENT_REQUIRED` exactamente con la forma del §5 (`preview`, `unlock.provider`, `unlock.checkout_url`,
+  `unlock.instructions_for_agent`) más `audit_receipt`. Se marca `isError: true` (la herramienta no hizo su trabajo,
+  como un HTTP 402), pero es un resultado estructurado, no una excepción. Textos para el agente en inglés, como la
+  documentación generada.
+- 2026-12-05 · `preview` opcional en `defineTool()`, solo para `paid`: resumen gratuito para el `PAYMENT_REQUIRED`
+  (máx. 1.000 caracteres). Si no existe o falla, texto genérico.
+- 2026-12-05 · La licencia se lee de `AX_LICENSE_KEY` una vez al arrancar el servidor (por eso las instrucciones dicen
+  «reinicia el servidor MCP»). Nunca se registra, ni se devuelve en una respuesta.
+- 2026-12-05 · Límite conocido (inherente a cualquier comprobación en local): quien edite el `server.js` instalado
+  puede saltarse la comprobación. Es aceptable en la v1; el modo remoto/serverless queda para después (§2).
+- 2026-12-05 · Prueba opcional contra el sandbox real: `AX_TEST_POLAR_ORG_ID` (y `AX_TEST_POLAR_LICENSE_KEY` con una
+  licencia de prueba) activan dos tests en `tests/billing.test.ts`; sin ellas se saltan y no se usa la red.

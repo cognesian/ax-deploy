@@ -16,6 +16,10 @@ export function defineTool<I extends ToolInputSchema, O>(spec: ToolSpec<I, O>): 
   if (typeof spec.handler !== 'function') {
     throw new Error(`defineTool("${spec.name}"): "handler" debe ser una función.`)
   }
+  if (spec.preview !== undefined) {
+    if (typeof spec.preview !== 'function') throw new Error(`defineTool("${spec.name}"): "preview" debe ser una función.`)
+    if (spec.tier !== 'paid') throw new Error(`defineTool("${spec.name}"): "preview" solo tiene sentido en herramientas "paid".`)
+  }
   return Object.freeze({ ...spec, ...meta.data, kind: 'ax-tool' as const })
 }
 

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Ajv } from 'ajv'
@@ -96,6 +96,34 @@ describe('build', () => {
 
   it('rechaza como salida la propia carpeta del proyecto', async () => {
     await expect(build({ cwd: FIXTURE, outDir: '.' })).rejects.toThrow(/no puede ser el proyecto/)
+  })
+
+  it('server.js lleva solo los datos públicos de Polar y ningún token', () => {
+    const js = read('server.js')
+    expect(js).toContain('3f2b8c1e-7a4d-4e9b-9c2a-1d5e6f7a8b9c')
+    expect(js).toContain('https://example.com/checkout/ax-demo')
+    expect(js).toContain('/v1/customer-portal/license-keys/validate')
+    expect(js).not.toMatch(/polar_(oat|pat|at)_/i)
+    expect(js).not.toMatch(/POLAR_[A-Z_]*(TOKEN|SECRET)/)
+  })
+
+  it('la documentación explica PAYMENT_REQUIRED y enlaza la compra', () => {
+    expect(read('README.md')).toContain('Buy a license: https://example.com/checkout/ax-demo')
+    expect(read('llms.txt')).toContain('PAYMENT_REQUIRED')
+    expect(read('skills/ax-demo-server/SKILL.md')).toContain('unlock.checkout_url')
+  })
+
+  it('exige billing si hay herramientas de pago', async () => {
+    // Dentro del repo, para que ax.tools.ts encuentre zod en node_modules. Se borra al terminar.
+    const dir = await mkdtemp(join(import.meta.dirname, 'fixtures', '.tmp-nobilling-'))
+    try {
+      const { billing: _b, ...config } = JSON.parse(readFileSync(join(FIXTURE, 'ax.config.json'), 'utf8'))
+      await writeFile(join(dir, 'ax.config.json'), JSON.stringify(config))
+      await writeFile(join(dir, 'ax.tools.ts'), readFileSync(join(FIXTURE, 'ax.tools.ts')))
+      await expect(build({ cwd: dir })).rejects.toThrow(/full_report.*billing/)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
   it('explica el error si ax.tools.ts no exporta una lista', async () => {

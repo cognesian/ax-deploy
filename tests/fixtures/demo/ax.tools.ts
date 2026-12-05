@@ -18,6 +18,7 @@ export default [
     description: 'Informe completo.',
     input: z.object({ url: z.url() }),
     handler: async () => ({ secret: 'nunca debería verse sin pagar' }),
+    preview: ({ url }) => `Vista previa gratuita de ${new URL(url).hostname}.`,
   }),
   defineTool({
     name: 'always_fails',

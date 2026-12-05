@@ -5,12 +5,12 @@ import * as z from 'zod'
 /** Nombre del archivo de configuración en el proyecto del constructor (lo creará `init` en el paso 0.5). */
 export const CONFIG_FILE = 'ax.config.json'
 
-/** Variable de entorno donde el comprador guarda su licencia (§5). */
-export const LICENSE_ENV_VAR = 'AX_LICENSE_KEY'
+import { PolarBillingSchema } from '../billing/polar.js'
+export { LICENSE_ENV_VAR, readLicenseKey } from './types.js'
 
 /**
  * Configuración del proyecto del constructor. Solo datos públicos: los secretos nunca van aquí (§3.4).
- * Los datos de Polar se añadirán en 0.4, tras verificar su documentación.
+ * Los datos de Polar (`billing`) son públicos: el ID de la organización y el enlace de compra, nunca un token.
  */
 export const AxConfigSchema = z.strictObject({
   /** Nombre del paquete npm que se generará. */
@@ -38,6 +38,11 @@ export const AxConfigSchema = z.strictObject({
   repository: z
     .url({ protocol: /^https$/, hostname: /^github\.com$/ })
     .optional(),
+  /**
+   * Cobro de las herramientas `paid` (§5). Obligatorio si hay alguna; en la v1 solo existe Polar. Solo datos
+   * públicos: el servidor generado se ejecuta en el ordenador del comprador.
+   */
+  billing: PolarBillingSchema.optional(),
   /** Versión de las reglas de negocio; va en cada `audit_receipt`. */
   rulesetVersion: z.string().min(1).default('1'),
   /** Archivo con las herramientas declaradas con defineTool(). */
@@ -72,10 +77,4 @@ export async function loadConfig(dir: string): Promise<AxConfig> {
     throw new Error(`${CONFIG_FILE} no es JSON válido: ${(e as Error).message}`)
   }
   return parseConfig(raw)
-}
-
-/** Lee la licencia del comprador desde el entorno. Nunca la registra ni la escribe en disco. */
-export function readLicenseKey(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const v = env[LICENSE_ENV_VAR]?.trim()
-  return v ? v : undefined
 }

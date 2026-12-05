@@ -42,8 +42,13 @@ export function readmeMd(config: AxConfig, tools: readonly ToolInfo[]): string {
     lines.push(
       '## Paid tools',
       '',
+      ...(config.billing ? [`Buy a license: ${config.billing.checkoutUrl}`, ''] : []),
       `Set your license key in the \`${LICENSE_ENV_VAR}\` environment variable of the MCP server and restart it.`,
+      'Without a valid key, paid tools return `status: "PAYMENT_REQUIRED"` with the checkout link.',
       '',
+      'The license is checked with Polar\'s public license validation endpoint: no secret token is stored in',
+      'this package.',
+      ''
     )
   }
   lines.push(

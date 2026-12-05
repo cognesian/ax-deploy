@@ -2,9 +2,11 @@
 // constructor en un único `server.js`; este archivo no importa nada de construcción (ni esbuild ni el disco).
 import { McpServer } from '@modelcontextprotocol/server'
 import { serveStdio, type StdioServerHandle } from '@modelcontextprotocol/server/stdio'
+import type { BillingAdapter } from '../billing/interface.js'
+import { PolarAdapter, type PolarBilling } from '../billing/polar.js'
 import { assertToolList } from '../core/define-tool.js'
 import { createReceipt } from '../core/receipt.js'
-import type { AuditReceipt, ToolDefinition } from '../core/types.js'
+import { LICENSE_ENV_VAR, readLicenseKey, type AuditReceipt, type ToolDefinition } from '../core/types.js'
 
 /** Datos del servidor que van en cada respuesta y en el saludo MCP. */
 export interface ServerMeta {
@@ -24,10 +26,36 @@ export interface ToolSuccess {
 
 /** Respuesta de error que el agente puede leer (no es una excepción del protocolo). */
 export interface ToolFailure {
-  status: 'ERROR' | 'UNAVAILABLE'
+  status: 'ERROR'
   message: string
   audit_receipt: AuditReceipt
 }
+
+/** Herramienta de pago sin licencia válida (§5): resultado estructurado con el enlace de compra. */
+export interface PaymentRequired {
+  status: 'PAYMENT_REQUIRED'
+  preview: string
+  unlock: { provider: string; checkout_url?: string; instructions_for_agent: string }
+  audit_receipt: AuditReceipt
+}
+
+/** Cobro del servidor: la pasarela y la referencia del producto (en Polar, su enlace de compra). */
+export interface ServerBilling {
+  adapter: BillingAdapter
+  productRef: string
+}
+
+export interface CreateServerOptions {
+  /** Necesario si hay herramientas `paid`. */
+  billing?: ServerBilling
+  /** Licencia del comprador (en producción, de AX_LICENSE_KEY). */
+  licenseKey?: string | undefined
+  /** Para tests: reloj del recibo. */
+  now?: () => Date
+}
+
+const MAX_PREVIEW = 1000
+const DEFAULT_PREVIEW = 'This is a paid tool. A license is required to run it.'
 
 type CallResult = {
   content: { type: 'text'; text: string }[]
@@ -35,7 +63,7 @@ type CallResult = {
   isError?: boolean
 }
 
-function asResult(payload: ToolSuccess | ToolFailure, isError: boolean): CallResult {
+function asResult(payload: ToolSuccess | ToolFailure | PaymentRequired, isError: boolean): CallResult {
   const structuredContent = { ...payload } as Record<string, unknown>
   // Texto JSON compacto además del contenido estructurado, para clientes que solo leen texto.
   const r: CallResult = { content: [{ type: 'text', text: JSON.stringify(payload) }], structuredContent }
@@ -43,16 +71,33 @@ function asResult(payload: ToolSuccess | ToolFailure, isError: boolean): CallRes
   return r
 }
 
+/** Resumen gratuito de una herramienta de pago. Si falla o no existe, un texto genérico. */
+async function previewOf(tool: ToolDefinition, input: unknown): Promise<string> {
+  if (!tool.preview) return DEFAULT_PREVIEW
+  try {
+    const p = await tool.preview(input as never)
+    return typeof p === 'string' && p.trim() ? p.slice(0, MAX_PREVIEW) : DEFAULT_PREVIEW
+  } catch {
+    return DEFAULT_PREVIEW
+  }
+}
+
 /**
  * Crea un servidor MCP con las herramientas declaradas. Valida los argumentos con el esquema Zod de cada una
- * (lo hace el SDK antes de llamar al handler) y añade `audit_receipt` a toda respuesta.
+ * (lo hace el SDK antes de llamar al handler) y añade `audit_receipt` a toda respuesta. Las herramientas `paid`
+ * solo se ejecutan con una licencia que la pasarela confirme; si no, devuelven `PAYMENT_REQUIRED`.
  */
 export function createMcpServer(
   tools: readonly ToolDefinition[],
   meta: ServerMeta,
-  opts: { now?: () => Date } = {},
+  opts: CreateServerOptions = {},
 ): McpServer {
   assertToolList(tools)
+  const { licenseKey } = opts
+  const billing = opts.billing
+  if (!billing && tools.some((t) => t.tier === 'paid')) {
+    throw new Error('Hay herramientas "paid" pero no hay cobro configurado ("billing" en ax.config.json).')
+  }
   const info: { name: string; version: string; title?: string } = { name: meta.name, version: meta.version }
   if (meta.title) info.title = meta.title
   const server = new McpServer(info)
@@ -72,15 +117,46 @@ export function createMcpServer(
       { description: tool.description, inputSchema: tool.input },
       async (input: unknown): Promise<CallResult> => {
         if (tool.tier === 'paid') {
-          // El cobro (Polar) llega en el paso 0.4. Hasta entonces, una herramienta de pago nunca se ejecuta gratis.
-          return asResult(
-            {
-              status: 'UNAVAILABLE',
-              message: 'Herramienta de pago: el cobro todavía no está configurado en este servidor.',
-              audit_receipt: receipt(input),
-            },
-            true,
-          )
+          // Doble seguro: sin cobro configurado, una herramienta de pago nunca se ejecuta.
+          if (!billing) throw new Error('billing missing')
+          const auth = await billing.adapter.verifyAuthorization({ licenseKey })
+          if (!auth.authorized && auth.reason === 'unavailable') {
+            return asResult(
+              {
+                status: 'ERROR',
+                message:
+                  `Could not verify the license key with ${billing.adapter.id} right now (network or service ` +
+                  'problem). Nothing was charged. Try again in a moment.',
+                audit_receipt: receipt(input),
+              },
+              true,
+            )
+          }
+          if (!auth.authorized) {
+            const challenge = billing.adapter.createPaymentChallenge({
+              toolName: tool.name,
+              productRef: billing.productRef,
+            })
+            const instructions =
+              auth.reason === 'invalid'
+                ? `The license key in ${LICENSE_ENV_VAR} is not valid for this tool (unknown, revoked, expired ` +
+                  `or for another product). ${challenge.instructions}`
+                : challenge.instructions
+            const unlock: PaymentRequired['unlock'] = {
+              provider: billing.adapter.id,
+              ...(challenge.checkoutUrl ? { checkout_url: challenge.checkoutUrl } : {}),
+              instructions_for_agent: instructions,
+            }
+            return asResult(
+              {
+                status: 'PAYMENT_REQUIRED',
+                preview: await previewOf(tool, input),
+                unlock,
+                audit_receipt: receipt(input),
+              },
+              true,
+            )
+          }
         }
         try {
           const result = await tool.handler(input as never)
@@ -99,6 +175,13 @@ export function createMcpServer(
  * Arranca el servidor por stdio. Atiende tanto a clientes con el protocolo MCP 2026-07-28 como a los de
  * revisiones 2025 (`legacy: 'serve'`, el valor por defecto del SDK, aquí explícito).
  */
-export function serve(tools: readonly ToolDefinition[], meta: ServerMeta): StdioServerHandle {
-  return serveStdio(() => createMcpServer(tools, meta), { legacy: 'serve' })
+export function serve(
+  tools: readonly ToolDefinition[],
+  meta: ServerMeta,
+  billing?: PolarBilling,
+): StdioServerHandle {
+  // Un solo adaptador para todo el proceso: comparte la caché de validaciones entre conexiones.
+  const opts: CreateServerOptions = { licenseKey: readLicenseKey() }
+  if (billing) opts.billing = { adapter: new PolarAdapter(billing), productRef: billing.checkoutUrl }
+  return serveStdio(() => createMcpServer(tools, meta, opts), { legacy: 'serve' })
 }

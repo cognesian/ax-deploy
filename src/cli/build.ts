@@ -138,6 +138,13 @@ export async function build(opts: BuildOptions): Promise<BuildResult> {
 
   const tools = await describeProject(cwd, toolsPath, config.toolsFile)
   if (tools.length === 0) throw new Error(`${config.toolsFile} no declara ninguna herramienta.`)
+  const paid = tools.filter((t) => t.tier === 'paid').map((t) => t.name)
+  if (paid.length > 0 && !config.billing) {
+    throw new Error(
+      `Hay herramientas de pago (${paid.join(', ')}) pero ax.config.json no tiene "billing". Añade los datos ` +
+        'públicos de Polar: provider, organizationId y checkoutUrl.',
+    )
+  }
 
   const outDir = resolve(cwd, opts.outDir ?? config.outDir)
   await prepareOutDir(cwd, outDir)
@@ -146,7 +153,8 @@ export async function build(opts: BuildOptions): Promise<BuildResult> {
   const entry = [
     `import tools from ${JSON.stringify(toolsPath)}`,
     `import { serve } from ${JSON.stringify(ownModule('generate/mcp-server'))}`,
-    `serve(tools, ${JSON.stringify(meta)})`,
+    // Solo datos públicos de Polar (ID de organización y enlace de compra): server.js corre en casa del comprador.
+    `serve(tools, ${JSON.stringify(meta)}, ${JSON.stringify(paid.length > 0 ? config.billing : undefined) ?? 'undefined'})`,
   ].join('\n')
   let result: esbuild.BuildResult<{ metafile: true }>
   try {

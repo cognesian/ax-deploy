@@ -26,6 +26,9 @@ export function llmsTxt(config: AxConfig, tools: readonly ToolInfo[]): string {
       '### Paid tools',
       '',
       `Paid tools need a license key in the \`${LICENSE_ENV_VAR}\` environment variable of the MCP server.`,
+      'Without a valid key they return `status: "PAYMENT_REQUIRED"` with a short free `preview` and',
+      '`unlock.checkout_url`: show that link to the user.',
+      ...(config.billing ? ['', `Buy a license: ${config.billing.checkoutUrl}`] : []),
       '',
     )
   }
