@@ -282,3 +282,51 @@ Formato: fecha · decisión · fuente consultada (URL).
   (`tests/rgpd-*.test.ts`) no usan Internet: servidor local en 127.0.0.1 con una política de prueba que solo permite
   esa IP exacta y un DNS falso. Comprobado además a mano, con red: `ax-deploy test` sobre el ejemplo en verde
   (quick_scan ~219 tokens; full_report → `PAYMENT_REQUIRED` con el enlace de Polar sandbox).
+
+## Paso 0.7 · Publicación (prueba final)
+
+- 2026-12-06 · **Tres piezas, en este orden** (decisión de Armando): (a) repositorio público
+  `github.com/cognesian/ax-deploy`, (b) CLI `ax-deploy` en npm, (c) demo `rgpd-asset-check` en npm y en el Official
+  MCP Registry como `io.github.cognesian/rgpd-asset-check`. Antes de cada pieza, resumen y «sí» de Armando en el chat.
+- 2026-12-06 · **Demo con pagos de prueba** (decisión de Armando): la demo sigue en Polar sandbox. Su descripción
+  (máx. 100 caracteres) empieza por «DEMO (test payments only).» y `build` añade, cuando hay herramientas de pago y
+  `billing.sandbox: true`, el aviso «DEMO WITH TEST PAYMENTS…» en README (arriba), llms.txt y SKILL.md
+  (`testPaymentsNotice` en `src/generate/describe.ts`). Pendientes para pasar a real: `docs/PENDIENTE-LANZAMIENTO.md`.
+- 2026-12-06 · **CLI listo para npm:** fuera `"private": true`; versión `0.1.0`; `repository`, `homepage`, `bugs`,
+  `author` y `keywords`; `prepack` borra `dist` y compila, así `npm pack`/`npm publish` nunca suben restos de
+  compilaciones viejas. Sin source maps en el paquete (apuntaban a `src/`, que no se publica): 43 archivos, ~35 kB.
+- 2026-12-06 · Comprobado en local sin publicar nada: `npm pack` del CLI → instalado en una carpeta aparte (con `zod`)
+  → `npx ax-deploy test` sobre una copia de la demo en verde (el CLI instalado encuentra su runtime en `dist/`).
+  `ax-deploy publish` (ensayo) sobre la demo: 7 archivos, ~189 kB; faltan `npm login` y `mcp-publisher`.
+- 2026-12-06 · **Registro MCP, sesión de 5 minutos:** `mcp-publisher login github` cambia el token de GitHub por un JWT
+  del registro (lo guarda en `~/.config/mcp-publisher/token.json`, modo 0600; el token de GitHub no se guarda) que
+  **caduca a los 5 minutos**. Por eso el login va justo antes de `mcp-publisher publish`, en el mismo comando. Límite
+  conocido de `ax-deploy publish`: el ensayo solo mira que exista `token.json`, no si ha caducado ·
+  https://github.com/modelcontextprotocol/registry/blob/main/internal/auth/jwt.go ·
+  https://github.com/modelcontextprotocol/registry/blob/main/docs/reference/cli/commands.md
+- 2026-12-06 · **Token sin que se vea:** además de `--token`, `mcp-publisher` lee la variable `MCP_GITHUB_TOKEN` (solo
+  consta en el código fuente, no en la documentación). Armando la rellena con `read -rs` (no se muestra ni queda en el
+  historial) en su propia Terminal y la borra al terminar. Token *fine-grained* de la organización con «Members:
+  Read-only», sin acceso a repositorios privados; quien publica debe ser **Owner** (desde 2026-07-10). El login
+  interactivo sigue sin servir para organizaciones (issue #1468 abierto) ·
+  https://github.com/modelcontextprotocol/registry/blob/main/cmd/publisher/auth/github-at.go ·
+  https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/authentication.mdx ·
+  https://github.com/modelcontextprotocol/registry/issues/1468 ·
+  https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens
+- 2026-12-06 · `mcp-publisher` 1.8.21 (2026-11-27), `brew install mcp-publisher` (homebrew/core) ·
+  https://github.com/modelcontextprotocol/registry/releases/tag/v1.8.21
+- 2026-12-06 · El registro solo comprueba el formato de `repository.url`, no que exista; sí descarga el paquete de npm
+  y exige `mcpName` igual a `name` → orden npm y después registro. Comprobación pública:
+  `GET https://registry.modelcontextprotocol.io/v0.1/servers/io.github.cognesian%2Frgpd-asset-check/versions/latest` ·
+  https://github.com/modelcontextprotocol/registry/blob/main/internal/validators/validators.go ·
+  https://github.com/modelcontextprotocol/registry/blob/main/docs/reference/api/official-registry-api.md
+- 2026-12-06 · **npm:** publicar exige 2FA en la cuenta; `npm login` es por navegador y la sesión dura poco (2 h según
+  el changelog de 2025-12-09; 12 h según npm el 2025-12-18): login justo antes de publicar. `npm publish` pide el
+  código en la terminal o abre el navegador, así que se ejecuta en una terminal interactiva. `--access public` no hace
+  falta en paquetes sin ámbito (inofensivo). `prepack` corre en `npm pack` y `npm publish` ·
+  https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification ·
+  https://blog.github.com/changelog/2025-12-09-npm-classic-tokens-revoked-session-based-auth-and-cli-token-management-now-available/ ·
+  https://github.com/npm/cli/blob/latest/lib/utils/auth.js · https://docs.npmjs.com/cli/v11/using-npm/scripts
+- 2026-12-06 · **GitHub:** repositorio vacío creado por Armando en la web (Owner `cognesian`, Public, sin README,
+  licencia ni .gitignore) y `git push` por SSH · https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository ·
+  https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github

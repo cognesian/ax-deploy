@@ -1,10 +1,27 @@
 {
   "name": "ax-deploy",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Convierte tus herramientas en un servidor MCP que los agentes encuentran, usan y pagan.",
   "license": "Apache-2.0",
+  "author": "Cognesian",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cognesian/ax-deploy.git"
+  },
+  "homepage": "https://github.com/cognesian/ax-deploy#readme",
+  "bugs": {
+    "url": "https://github.com/cognesian/ax-deploy/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "cli",
+    "agents",
+    "polar",
+    "monetization"
+  ],
   "type": "module",
-  "private": true,
   "engines": {
     "node": ">=22.12.0"
   },
@@ -21,7 +38,9 @@
     "dist"
   ],
   "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run clean && npm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

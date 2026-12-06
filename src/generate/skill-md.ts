@@ -1,5 +1,5 @@
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
-import { binName, describeParams, type ToolInfo } from './describe.js'
+import { binName, describeParams, testPaymentsNotice, type ToolInfo } from './describe.js'
 
 /**
  * Nombre de skill válido según https://agentskills.io/specification: 1–64 caracteres, minúsculas, dígitos y
@@ -62,6 +62,7 @@ export function skillMd(config: AxConfig, tools: readonly ToolInfo[]): string {
     '',
   )
   if (tools.some((t) => t.tier === 'paid')) {
+    const notice = testPaymentsNotice(config.billing, tools)
     body.push(
       '## Paid tools',
       '',
@@ -69,6 +70,7 @@ export function skillMd(config: AxConfig, tools: readonly ToolInfo[]): string {
       '`status: "PAYMENT_REQUIRED"` with `unlock.checkout_url` and `unlock.instructions_for_agent`: show the link',
       'to the user and follow the instructions. Never invent a license key.',
       '',
+      ...(notice ? [notice, ''] : []),
     )
   }
   return [...front, ...body].join('\n')

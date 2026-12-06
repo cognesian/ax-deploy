@@ -1,5 +1,9 @@
 # rgpd-asset-check
 
+> **Demo con pagos de prueba.** El cobro de `full_report` usa el **sandbox de Polar** (entorno de pruebas): no se
+> cobra dinero real y solo sirven licencias de prueba. Publicada en npm como `rgpd-asset-check` y en el Official MCP
+> Registry como `io.github.cognesian/rgpd-asset-check`.
+
 Herramienta de demostración de AX-Deploy (SPEC §8), nacida de la regla `RULE_ZERO_EXTERNAL_ASSET_PING`: una web no
 debería hacer que el navegador del visitante contacte con terceros (y les entregue su IP) sin necesidad.
 

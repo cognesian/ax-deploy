@@ -120,3 +120,18 @@ export function describeParams(schema: JsonSchema): string[] {
 export function binName(packageName: string): string {
   return packageName.split('/').pop() ?? packageName
 }
+
+/**
+ * Aviso para la documentación generada cuando las herramientas de pago cobran en el sandbox de Polar (entorno de
+ * pruebas): así nadie confunde una demo con un producto que cobra de verdad. `undefined` si no aplica.
+ */
+export function testPaymentsNotice(
+  billing: { sandbox?: boolean } | undefined,
+  tools: readonly Pick<ToolInfo, 'tier'>[],
+): string | undefined {
+  if (!billing?.sandbox || !tools.some((t) => t.tier === 'paid')) return undefined
+  return (
+    'DEMO WITH TEST PAYMENTS: paid tools use the Polar sandbox (test mode). No real money is charged and only ' +
+    'sandbox test license keys unlock them.'
+  )
+}

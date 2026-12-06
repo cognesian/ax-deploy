@@ -1,5 +1,5 @@
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
-import { describeParams, type ToolInfo } from './describe.js'
+import { describeParams, testPaymentsNotice, type ToolInfo } from './describe.js'
 
 /**
  * Genera `llms.txt` (formato de https://llmstxt.org): H1 con el nombre, cita con el resumen y bloques con H3.
@@ -22,6 +22,7 @@ export function llmsTxt(config: AxConfig, tools: readonly ToolInfo[]): string {
     lines.push(`Example input: \`${JSON.stringify(t.example)}\``, '')
   }
   if (tools.some((t) => t.tier === 'paid')) {
+    const notice = testPaymentsNotice(config.billing, tools)
     lines.push(
       '### Paid tools',
       '',
@@ -29,6 +30,7 @@ export function llmsTxt(config: AxConfig, tools: readonly ToolInfo[]): string {
       'Without a valid key they return `status: "PAYMENT_REQUIRED"` with a short free `preview` and',
       '`unlock.checkout_url`: show that link to the user.',
       ...(config.billing ? ['', `Buy a license: ${config.billing.checkoutUrl}`] : []),
+      ...(notice ? ['', notice] : []),
       '',
     )
   }

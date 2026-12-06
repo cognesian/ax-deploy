@@ -37,6 +37,15 @@ describe('rgpd-asset-check · build', () => {
     expect(server).toContain('sandbox-api.polar.sh/v1/checkout-links/')
   })
 
+  it('dice claramente que es una demo con pagos de prueba (Polar sandbox)', () => {
+    const desc = JSON.parse(read('server.json')).description as string
+    expect(desc).toMatch(/^DEMO \(test payments only\)/)
+    expect(JSON.parse(read('package.json')).description).toBe(desc)
+    expect(read('README.md')).toMatch(/> \*\*DEMO WITH TEST PAYMENTS: paid tools use the Polar sandbox/)
+    expect(read('llms.txt')).toMatch(/DEMO WITH TEST PAYMENTS/)
+    expect(read('skills/rgpd-asset-check/SKILL.md')).toMatch(/DEMO WITH TEST PAYMENTS/)
+  })
+
   it('la documentación para agentes habla del caso de uso', () => {
     const llms = read('llms.txt')
     expect(llms).toMatch(/GDPR/)

@@ -6,6 +6,7 @@ import { Ajv } from 'ajv'
 import addFormatsModule from 'ajv-formats'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { BUILD_MARKER, build, type BuildResult } from '../src/cli/build.js'
+import { testPaymentsNotice } from '../src/generate/describe.js'
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'demo')
 let r: BuildResult
@@ -131,5 +132,15 @@ describe('build', () => {
     await writeFile(join(dir, 'ax.config.json'), readFileSync(join(FIXTURE, 'ax.config.json')))
     await writeFile(join(dir, 'ax.tools.ts'), 'export default 42\n')
     await expect(build({ cwd: dir })).rejects.toThrow(/export default \[defineTool/)
+  })
+})
+
+describe('aviso de pagos de prueba', () => {
+  const paid = [{ tier: 'free' as const }, { tier: 'paid' as const }]
+  it('solo aparece con herramientas de pago y Polar sandbox', () => {
+    expect(testPaymentsNotice({ sandbox: true }, paid)).toMatch(/^DEMO WITH TEST PAYMENTS/)
+    expect(testPaymentsNotice({ sandbox: false }, paid)).toBeUndefined()
+    expect(testPaymentsNotice(undefined, paid)).toBeUndefined()
+    expect(testPaymentsNotice({ sandbox: true }, [{ tier: 'free' }])).toBeUndefined()
   })
 })

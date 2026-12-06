@@ -1,14 +1,16 @@
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
-import { binName, describeParams, type ToolInfo } from './describe.js'
+import { binName, describeParams, testPaymentsNotice, type ToolInfo } from './describe.js'
 
 /** Genera el `README.md` del paquete: qué hace, cómo instalarlo y cada herramienta con su input y un ejemplo. */
 export function readmeMd(config: AxConfig, tools: readonly ToolInfo[]): string {
   const bin = binName(config.name)
+  const notice = testPaymentsNotice(config.billing, tools)
   const lines: string[] = [
     `# ${config.title ?? config.name}`,
     '',
     config.description,
     '',
+    ...(notice ? [`> **${notice}**`, ''] : []),
     `MCP server (stdio) published on npm as \`${config.name}\` and in the Official MCP Registry as \`${config.mcpName}\`.`,
     '',
     '## Install',
