@@ -377,3 +377,10 @@ Formato: fecha · decisión · fuente consultada (URL).
   instalado desde npm sigue usando `dist`.
 - 2026-12-06 · Demo `rgpd-asset-check`: precio **9 USD, pago único**, sigue en Polar sandbox (DEMO). Versiones **0.1.1**
   de `ax-deploy` y de `rgpd-asset-check`.
+- 2026-12-06 · **Publicada la 0.1.1:** push a GitHub, `ax-deploy@0.1.1` y `rgpd-asset-check@0.1.1` en npm (npm responde
+  202 «being processed» y la versión tarda ~2 min en aparecer) y `io.github.cognesian/rgpd-asset-check@0.1.1` en el
+  Official MCP Registry (activa, `isLatest`).
+- 2026-12-06 · **Token del registro: clásico con `read:org`.** El primer intento dio 403 («You have permission to
+  publish: io.github.armapi/*»): el token iniciaba sesión, pero no podía leer el rol de Owner en `cognesian`. Funcionó
+  un token **clásico con solo el permiso `read:org`**, como indica el propio error del registro (7 días de caducidad
+  y revocarlo al acabar). Mismo comando de siempre (`MCP_GITHUB_TOKEN` con `read -rs`).
