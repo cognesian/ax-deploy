@@ -10,7 +10,20 @@ debería hacer que el navegador del visitante contacte con terceros (y les entre
 | Herramienta | Nivel | Qué devuelve |
 |---|---|---|
 | `quick_scan` | gratis | Dominios externos que reciben la IP del visitante al cargar la página (o en ciertas condiciones) y los que aparecen pero no se pueden confirmar. |
-| `full_report` | pago (Polar) | Lo anterior + proveedor, tipo de recurso, riesgo orientativo (alto/medio/bajo o «sin clasificar») y cómo alojarlo en local o corregirlo. |
+| `full_report` | pago: 9 USD, pago único (Polar, sandbox) | Lo anterior + proveedor, tipo de recurso, riesgo orientativo (alto/medio/bajo o «sin clasificar») y cómo alojarlo en local o corregirlo. |
+
+## Instalar en Claude Code
+
+```bash
+claude mcp add --transport stdio rgpd-asset-check -- npx -y rgpd-asset-check
+```
+
+Después **abre una sesión nueva** de Claude Code: las herramientas de un servidor MCP recién añadido no se cargan en
+una sesión que ya estaba abierta.
+
+Llamar a `full_report` sin licencia es gratis y seguro: devuelve `PAYMENT_REQUIRED` con el precio y el enlace de
+compra de Polar; la herramienta nunca cobra por sí misma. Las dos herramientas se declaran de solo lectura
+(`readOnlyHint`) y con acceso a Internet (`openWorldHint`).
 
 ## Cómo funciona
 

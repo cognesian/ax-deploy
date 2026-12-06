@@ -27,7 +27,9 @@ type ToolResult = { isError?: boolean; content?: unknown; structuredContent?: un
 
 /** Interfaz mínima común a los clientes v1 y v2. */
 interface AnyClient {
-  listTools(): Promise<{ tools: { name: string; inputSchema: unknown }[] }>
+  listTools(): Promise<{
+    tools: { name: string; description?: string | undefined; inputSchema: unknown; annotations?: unknown }[]
+  }>
   callTool(p: { name: string; arguments: Record<string, unknown> }): Promise<unknown>
   close(): Promise<void>
 }
@@ -37,6 +39,13 @@ async function exercise(client: AnyClient): Promise<void> {
   const { tools } = await client.listTools()
   expect(tools.map((t) => t.name)).toEqual(['quick_scan', 'full_report', 'always_fails'])
   expect(tools[0]?.inputSchema).toMatchObject({ type: 'object', properties: { url: { type: 'string' } } })
+  // Anotaciones MCP declaradas por el constructor; sin declarar, no se inventan.
+  expect(tools[0]?.annotations).toEqual({ readOnlyHint: true, openWorldHint: false })
+  expect(tools[1]?.annotations).toBeUndefined()
+  // La descripción de la herramienta de pago lleva el precio y que llamarla sin licencia no cobra nada.
+  expect(tools[0]?.description).toBe('Devuelve el dominio de una URL.')
+  expect(tools[1]?.description).toMatch(/^Informe completo\.\n\nPaid tool: 4\.50 EUR, one-time payment, through Polar/)
+  expect(tools[1]?.description).toContain('Calling it without a license is free and safe')
 
   const call = async (name: string, args: Record<string, unknown>) =>
     (await client.callTool({ name, arguments: args })) as ToolResult
@@ -66,6 +75,7 @@ async function exercise(client: AnyClient): Promise<void> {
     unlock: {
       provider: 'polar',
       checkout_url: 'https://example.com/checkout/ax-demo',
+      price: { amount: 4.5, currency: 'EUR', type: 'one_time' },
       instructions_for_agent: expect.stringContaining('AX_LICENSE_KEY'),
     },
     audit_receipt: { tool: 'full_report', input_hash: hashInput({ url: 'https://www.example.eu' }) },

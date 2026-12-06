@@ -20,6 +20,24 @@ describe('defineTool', () => {
     await expect(t.handler({ url: 'https://a.eu' })).resolves.toEqual({ url: 'https://a.eu' })
   })
 
+  it('acepta anotaciones MCP válidas, las congela y rechaza las desconocidas', () => {
+    const t = defineTool({
+      name: 'a',
+      tier: 'paid',
+      description: 'x',
+      input: z.object({}),
+      handler: () => 1,
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    })
+    expect(t.annotations).toEqual({ readOnlyHint: true, openWorldHint: true })
+    expect(Object.isFrozen(t.annotations)).toBe(true)
+    expect(ok().annotations).toBeUndefined()
+    const bad = (annotations: unknown) => () =>
+      defineTool({ name: 'a', tier: 'free', description: 'x', input: z.object({}), handler: () => 1, annotations } as never)
+    expect(bad({ priceHint: 9 })).toThrow()
+    expect(bad({ readOnlyHint: 'yes' })).toThrow()
+  })
+
   it('rechaza nombres no válidos', () => {
     expect(() =>
       defineTool({ name: 'Quick-Scan', tier: 'free', description: 'x', input: z.object({}), handler: () => 1 }),

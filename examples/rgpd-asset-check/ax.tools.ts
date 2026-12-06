@@ -22,6 +22,8 @@ export default [
       'asked whether a website sends visitor data or IPs to third parties or loads external resources.',
     input,
     handler: async ({ url }) => quickScanResult(await scanUrl(url)),
+    // Solo lee una web pública: no cambia nada y habla con el exterior (anotaciones MCP, ver docs/decisiones.md).
+    annotations: { readOnlyHint: true, openWorldHint: true },
   }),
   defineTool({
     name: 'full_report',
@@ -34,5 +36,6 @@ export default [
     input,
     handler: async ({ url }) => fullReport(await scanUrl(url)),
     preview: async ({ url }) => previewText(await scanUrl(url)),
+    annotations: { readOnlyHint: true, openWorldHint: true },
   }),
 ]

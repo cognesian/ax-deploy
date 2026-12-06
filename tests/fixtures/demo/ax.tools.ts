@@ -11,6 +11,7 @@ export default [
       deep: z.boolean().optional(),
     }),
     handler: async ({ url }) => ({ domain: new URL(url).hostname }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
   }),
   defineTool({
     name: 'full_report',

@@ -24,6 +24,22 @@ export const ToolNameSchema = z
 /** Esquema de entrada de una herramienta: siempre un objeto Zod (los argumentos MCP son un objeto). */
 export type ToolInputSchema = z.ZodObject
 
+/**
+ * Anotaciones de herramienta de la especificación MCP (2026-07-28, `ToolAnnotations`). Son pistas para el cliente,
+ * no garantías: el constructor declara lo que hace su handler; AX-Deploy no lo adivina (§3.3).
+ * - `readOnlyHint`: no modifica nada (por defecto en MCP: false).
+ * - `destructiveHint`: puede borrar o sobrescribir (por defecto: true; solo cuenta si no es de solo lectura).
+ * - `idempotentHint`: repetir la llamada con lo mismo no cambia nada más (por defecto: false; ídem).
+ * - `openWorldHint`: habla con el mundo exterior, p. ej. descarga una web (por defecto: true).
+ */
+export const ToolAnnotationsSchema = z.strictObject({
+  readOnlyHint: z.boolean().optional(),
+  destructiveHint: z.boolean().optional(),
+  idempotentHint: z.boolean().optional(),
+  openWorldHint: z.boolean().optional(),
+})
+export type ToolAnnotations = z.infer<typeof ToolAnnotationsSchema>
+
 /** Lo que el constructor escribe en `defineTool({...})`. */
 export interface ToolSpec<I extends ToolInputSchema = ToolInputSchema, O = unknown> {
   name: string
@@ -36,6 +52,8 @@ export interface ToolSpec<I extends ToolInputSchema = ToolInputSchema, O = unkno
    * «Detectados 4 recursos externos». No debe revelar lo que se vende.
    */
   preview?: (input: z.output<I>) => Promise<string> | string
+  /** Anotaciones MCP opcionales (p. ej. `{ readOnlyHint: true }` si la herramienta solo consulta). */
+  annotations?: ToolAnnotations
 }
 
 /** Herramienta ya validada por `defineTool()`. */
@@ -49,6 +67,7 @@ export const ToolMetaSchema = z.strictObject({
   name: ToolNameSchema,
   tier: TierSchema,
   description: z.string().trim().min(1, 'La descripción no puede estar vacía.').max(1024),
+  annotations: ToolAnnotationsSchema.optional(),
 })
 
 /** Recibo de auditoría que acompaña a toda respuesta (§5). */

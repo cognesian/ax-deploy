@@ -7,7 +7,7 @@ oficial», «pasar a real», «cobrar de verdad» o la v0.2, recuérdale esta li
 - [ ] **Polar real:** cuenta live con datos fiscales y bancarios; crear en live el producto, el beneficio License Keys
       y el Checkout Link; precio real (en sandbox, 9 USD de prueba).
 - [ ] **Config de `examples/rgpd-asset-check`:** `organizationId`, `checkoutUrl` y `benefitId` de live; quitar
-      `sandbox: true`; publicar una versión nueva.
+      `sandbox: true`; `billing.price` igual al precio real de Polar; publicar una versión nueva.
 - [ ] **Quitar la etiqueta «demo, pagos de prueba»** del README y de las descripciones.
 - [ ] **Token de GitHub de un solo uso:** revocarlo si no ha caducado; publicar desde GitHub Actions (OIDC), sin tokens.
 - [ ] **Nombre por dominio** (opcional): verificar `cognesian.com` por DNS y publicar como `com.cognesian/...`.

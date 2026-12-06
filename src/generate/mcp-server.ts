@@ -4,6 +4,7 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { serveStdio, type StdioServerHandle } from '@modelcontextprotocol/server/stdio'
 import type { BillingAdapter } from '../billing/interface.js'
 import { PolarAdapter, type PolarBilling } from '../billing/polar.js'
+import { paidToolNotice, type Price } from '../billing/price.js'
 import { assertToolList } from '../core/define-tool.js'
 import { createReceipt } from '../core/receipt.js'
 import { LICENSE_ENV_VAR, readLicenseKey, type AuditReceipt, type ToolDefinition } from '../core/types.js'
@@ -35,7 +36,7 @@ export interface ToolFailure {
 export interface PaymentRequired {
   status: 'PAYMENT_REQUIRED'
   preview: string
-  unlock: { provider: string; checkout_url?: string; instructions_for_agent: string }
+  unlock: { provider: string; checkout_url?: string; price?: Price; instructions_for_agent: string }
   audit_receipt: AuditReceipt
 }
 
@@ -112,9 +113,19 @@ export function createMcpServer(
         ...(opts.now ? { now: opts.now() } : {}),
       })
 
+    // Herramientas de pago: AX-Deploy añade el precio, la pasarela y que llamarlas sin licencia no cobra nada,
+    // para que el agente no tenga que pedir permiso al usuario solo para ver el PAYMENT_REQUIRED.
+    const description =
+      tool.tier === 'paid' && billing
+        ? `${tool.description}\n\n${paidToolNotice(billing.adapter.offer)}`
+        : tool.description
     server.registerTool(
       tool.name,
-      { description: tool.description, inputSchema: tool.input },
+      {
+        description,
+        inputSchema: tool.input,
+        ...(tool.annotations ? { annotations: { ...tool.annotations } } : {}),
+      },
       async (input: unknown): Promise<CallResult> => {
         if (tool.tier === 'paid') {
           // Doble seguro: sin cobro configurado, una herramienta de pago nunca se ejecuta.
@@ -145,6 +156,7 @@ export function createMcpServer(
             const unlock: PaymentRequired['unlock'] = {
               provider: billing.adapter.id,
               ...(challenge.checkoutUrl ? { checkout_url: challenge.checkoutUrl } : {}),
+              ...(challenge.price ? { price: challenge.price } : {}),
               instructions_for_agent: instructions,
             }
             return asResult(

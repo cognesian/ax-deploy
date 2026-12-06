@@ -15,8 +15,17 @@ export interface InitAnswers {
   githubUser: string
   version?: string
   license?: string
-  /** Si hay herramientas de pago, los datos públicos de Polar. */
-  polar?: { organizationId: string; checkoutUrl: string; benefitId?: string; sandbox?: boolean }
+  /**
+   * Si hay herramientas de pago, los datos públicos de Polar y el precio (pago único), que debe coincidir con el del
+   * producto en Polar.
+   */
+  polar?: {
+    organizationId: string
+    checkoutUrl: string
+    benefitId?: string
+    sandbox?: boolean
+    price: { amount: number; currency: string }
+  }
 }
 
 export interface InitResult {
@@ -46,6 +55,7 @@ export function configFromAnswers(a: InitAnswers): AxConfig {
       checkoutUrl: a.polar.checkoutUrl.trim(),
       ...(a.polar.benefitId?.trim() ? { benefitId: a.polar.benefitId.trim() } : {}),
       ...(a.polar.sandbox ? { sandbox: true } : {}),
+      price: { amount: a.polar.price.amount, currency: a.polar.price.currency.trim().toUpperCase(), type: 'one_time' },
     }
   }
   return parseConfig(raw)
@@ -68,6 +78,7 @@ function configFile(a: InitAnswers, config: AxConfig): Record<string, unknown> {
     }
     if (config.billing.benefitId) b.benefitId = config.billing.benefitId
     if (a.polar?.sandbox) b.sandbox = true
+    b.price = config.billing.price
     out.billing = b
   }
   return out
@@ -148,6 +159,8 @@ function answer<T>(v: T): Exclude<T, symbol> {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** Importe con punto decimal y hasta dos decimales (9, 9.5, 9.50). */
+const PRICE_AMOUNT = /^\d+(\.\d{1,2})?$/
 
 /** Asistente interactivo (§4): nombre, descripción, qué es gratis y qué de pago, producto de Polar. */
 export async function runInitWizard(dir: string, opts: { force?: boolean } = {}): Promise<InitResult> {
@@ -187,7 +200,8 @@ export async function runInitWizard(dir: string, opts: { force?: boolean } = {})
       'Solo datos públicos. No pegues aquí ningún token de Polar.\n' +
         'organizationId: Polar → Settings → General.\n' +
         'checkoutUrl: Polar → Catalog → Checkout Links.\n' +
-        'benefitId (recomendado): Polar → Benefits → tu beneficio «License Keys».',
+        'benefitId (recomendado): Polar → Benefits → tu beneficio «License Keys».\n' +
+        'Precio: el mismo que tiene tu producto en Polar (pago único). Se lo decimos al agente antes de comprar.',
       'Polar',
     )
     const sandbox = answer(await p.confirm({ message: '¿Usar el entorno de pruebas de Polar (sandbox)?', initialValue: true }))
@@ -206,7 +220,26 @@ export async function runInitWizard(dir: string, opts: { force?: boolean } = {})
         validate: (v) => (!v || UUID.test(v) ? undefined : 'Debe ser un UUID o quedar vacío.'),
       }),
     )
-    answers.polar = { organizationId, checkoutUrl, sandbox, ...(benefitId ? { benefitId } : {}) }
+    const amount = answer(
+      await p.text({
+        message: 'Precio (pago único), p. ej. 9 o 9.50',
+        validate: (v) => (PRICE_AMOUNT.test((v ?? '').trim()) && Number(v) > 0 ? undefined : 'Un número mayor que 0, con hasta dos decimales.'),
+      }),
+    )
+    const currency = answer(
+      await p.text({
+        message: 'Moneda (código ISO 4217)',
+        initialValue: 'USD',
+        validate: (v) => (/^[A-Za-z]{3}$/.test((v ?? '').trim()) ? undefined : 'Tres letras, p. ej. USD o EUR.'),
+      }),
+    )
+    answers.polar = {
+      organizationId,
+      checkoutUrl,
+      sandbox,
+      ...(benefitId ? { benefitId } : {}),
+      price: { amount: Number(amount.trim()), currency },
+    }
   }
   const r = await writeInitFiles(cwd, answers, opts)
   p.outro(

@@ -102,9 +102,17 @@ function checkPaidLocked(t: ToolInfo, res: CallResult, version: string): ToolChe
   if (typeof unlock.instructions_for_agent !== 'string' || typeof sc.preview !== 'string') {
     return { ...base, status: 'fail', detail: 'PAYMENT_REQUIRED sin preview o sin instrucciones' }
   }
+  const price = isObj(unlock.price) ? unlock.price : undefined
+  if (!price || typeof price.amount !== 'number' || typeof price.currency !== 'string') {
+    return { ...base, status: 'fail', detail: 'PAYMENT_REQUIRED sin precio (unlock.price)' }
+  }
   const problem = receiptProblem(sc, t.name, version)
   if (problem) return { ...base, status: 'fail', detail: problem }
-  return { ...base, status: 'ok', detail: `PAYMENT_REQUIRED con enlace ${unlock.checkout_url}` }
+  return {
+    ...base,
+    status: 'ok',
+    detail: `PAYMENT_REQUIRED con precio ${String(price.amount)} ${price.currency} y enlace ${unlock.checkout_url}`,
+  }
 }
 
 /**

@@ -330,3 +330,50 @@ Formato: fecha · decisión · fuente consultada (URL).
 - 2026-12-06 · **GitHub:** repositorio vacío creado por Armando en la web (Owner `cognesian`, Public, sin README,
   licencia ni .gitignore) y `git push` por SSH · https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository ·
   https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github
+
+## Versión 0.1.1 · El agente debe saber que llamar a una herramienta de pago es seguro
+
+- 2026-12-06 · **Motivo** (prueba real del §10, sesión limpia de Claude Code): el agente usó `quick_scan` solo (punto 3
+  superado), pero al pedir «el informe completo» no llamó a `full_report`: pidió confirmación porque «la herramienta
+  no dice cuánto cuesta ni a qué cuenta se cobra». Arreglo para todos los constructores, no solo para la demo.
+- 2026-12-06 · **Precio en `billing.price`** (decisión de Armando): `{ amount, currency, type: "one_time" }`, validado
+  con Zod y **obligatorio** dentro de `billing` (sin precio, el agente vuelve a no saber cuánto cuesta). `amount` > 0,
+  máx. dos decimales y 1.000.000; `currency` código ISO 4217 en mayúsculas; `type` solo `one_time` en la v1. Es
+  informativo: AX-Deploy no envía el importe a Polar (cobra Polar en su Checkout Link), así que **debe coincidir con
+  el precio del producto en Polar**; no se comprueba porque leer el producto exigiría un token de Polar (§3.4).
+  `init` pregunta importe y moneda. `formatPrice` es determinista (`9 USD`, `9.50 USD`), sin `Intl`.
+- 2026-12-06 · **Texto automático en las herramientas de pago:** `paidToolNotice` (`src/billing/price.ts`) añade a la
+  descripción MCP de cada herramienta `paid` el precio, la pasarela (Polar), el aviso de modo de pruebas si es
+  sandbox, que llamarla sin licencia es gratis y seguro (solo devuelve `PAYMENT_REQUIRED` con vista previa y enlace) y
+  que nunca cobra por sí misma. El mismo texto va en README, llms.txt y SKILL.md (también un resumen del precio en la
+  `description` del frontmatter de SKILL.md, que es lo que el agente lee para elegir la skill). `PAYMENT_REQUIRED`
+  añade `unlock.price` y sus `instructions_for_agent` empiezan por «Nothing was charged…» y dan el precio.
+- 2026-12-06 · `BillingAdapter` gana `offer` (`providerName`, `price`, `testMode`) y `PaymentChallenge` gana `price`
+  opcional: así el servidor explica el cobro sin conocer los detalles de cada pasarela. Ampliación compatible del
+  contrato del §5.
+- 2026-12-06 · **Anotaciones de herramienta MCP: existen y se usan, declaradas por el constructor.** La revisión
+  vigente es la **2026-07-28** (página de versiones). Su `schema.ts` define `ToolAnnotations` con `title`,
+  `readOnlyHint` (por defecto false: «does not modify its environment»), `destructiveHint` (por defecto true),
+  `idempotentHint` (por defecto false; estas dos solo cuentan si no es de solo lectura) y `openWorldHint` (por defecto
+  true). Son **pistas**: la especificación dice que el cliente debe tratarlas como no fiables salvo que el servidor
+  sea de confianza. **No hay ningún campo estándar de precio o pago** (solo `_meta`, libre y sin claves definidas para
+  esto; no lo usamos porque ningún cliente lo lee). Decisión: `defineTool()` admite `annotations` opcionales
+  (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`; esquema estricto) y el servidor las pasa a
+  `registerTool` del SDK v2 (`annotations?: ToolAnnotations`, comprobado en los tipos de `@modelcontextprotocol/server`
+  2.4.0). AX-Deploy **no las pone solo** (§3.3, el constructor declara): no sabe si el handler de una herramienta de
+  pago modifica algo. La seguridad de la llamada sin licencia se explica en la descripción, que sí leen todos los
+  clientes. La demo declara `readOnlyHint: true` y `openWorldHint: true` en sus dos herramientas (solo leen una web
+  pública). Probado que llegan iguales a clientes SDK v2, SDK v1 y JSON-RPC 2025 ·
+  https://modelcontextprotocol.io/specification/versioning ·
+  https://modelcontextprotocol.io/specification/2026-07-28/server/tools ·
+  https://modelcontextprotocol.io/specification/2026-07-28/schema ·
+  https://raw.githubusercontent.com/modelcontextprotocol/modelcontextprotocol/main/schema/2026-07-28/schema.ts
+- 2026-12-06 · **Sesión nueva tras `claude mcp add`** (nos pasó en la prueba): las herramientas de un servidor recién
+  añadido no aparecen en una sesión de Claude Code ya abierta. Aviso en el README y SKILL.md generados
+  (`NEW_SESSION_NOTE`), en el README de AX-Deploy y en el de la demo.
+- 2026-12-06 · `ax-deploy test` también exige `unlock.price` en el `PAYMENT_REQUIRED`.
+- 2026-12-06 · **Arreglo en `build`:** en desarrollo (código `.ts`, p. ej. en los tests) empaquetaba el runtime de
+  `dist/` si existía, es decir, una compilación vieja. Ahora, si `build` corre desde `src`, usa `src` primero;
+  instalado desde npm sigue usando `dist`.
+- 2026-12-06 · Demo `rgpd-asset-check`: precio **9 USD, pago único**, sigue en Polar sandbox (DEMO). Versiones **0.1.1**
+  de `ax-deploy` y de `rgpd-asset-check`.

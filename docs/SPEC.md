@@ -86,6 +86,10 @@ export default [
 - Adaptador `polar`: enlace de compra y verificación de la licencia que entrega Polar. **Comprobar en la
   documentación de Polar** cómo se emiten y validan las licencias antes de programarlo.
 - El comprador guarda su licencia en una variable de entorno (`AX_LICENSE_KEY`).
+- Precio en `billing.price` (`amount`, `currency` ISO 4217, `type: "one_time"`; añadido en 0.1.1). AX-Deploy añade a
+  la descripción de cada herramienta `paid` (y a SKILL.md, llms.txt, README y `PAYMENT_REQUIRED`) el precio, la
+  pasarela y que llamarla sin licencia es gratis y seguro: solo devuelve `PAYMENT_REQUIRED`; nunca cobra sola.
+- `defineTool()` admite `annotations` MCP opcionales (`readOnlyHint`, `openWorldHint`…), declaradas por el constructor.
 - Herramienta `paid` sin licencia válida → resultado estructurado, no excepción:
 
 ```json
@@ -95,6 +99,7 @@ export default [
   "unlock": {
     "provider": "polar",
     "checkout_url": "https://…",
+    "price": { "amount": 9, "currency": "USD", "type": "one_time" },
     "instructions_for_agent": "Muestra este enlace al usuario. Tras comprar, guarda la licencia en AX_LICENSE_KEY y reinicia el servidor MCP."
   }
 }

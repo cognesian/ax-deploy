@@ -46,6 +46,27 @@ describe('rgpd-asset-check · build', () => {
     expect(read('skills/rgpd-asset-check/SKILL.md')).toMatch(/DEMO WITH TEST PAYMENTS/)
   })
 
+  it('precio 9 USD (pago único, Polar) y que llamar sin licencia es gratis, en toda la documentación', () => {
+    const docs = {
+      readme: read('README.md'),
+      llms: read('llms.txt'),
+      skill: read('skills/rgpd-asset-check/SKILL.md'),
+    }
+    for (const text of Object.values(docs)) {
+      expect(text).toContain('9 USD, one-time payment, through Polar. Test mode (Polar sandbox): no real money is charged.')
+      expect(text).toContain('Calling it without a license is free and safe')
+      expect(text).toContain('never charges anything by itself')
+    }
+    expect(docs.readme).toContain('start a new Claude Code session')
+    expect(docs.skill).toContain('start a new Claude Code session')
+    // La descripción de la skill (frontmatter) también lleva el precio: es lo que lee el agente para elegirla.
+    expect(docs.skill.split('---')[1]).toMatch(/Paid: full_report \(9 USD, one-time, via Polar, test mode\)/)
+    // Y el servidor lo lleva dentro para la descripción de la herramienta y PAYMENT_REQUIRED.
+    // (esbuild reformatea el objeto: se busca con espacios opcionales y sin volcar server.js si falla).
+    const price = /"price":\s*\{\s*"amount":\s*9,\s*"currency":\s*"USD",\s*"type":\s*"one_time"\s*\}/
+    expect(price.test(read('server.js'))).toBe(true)
+  })
+
   it('la documentación para agentes habla del caso de uso', () => {
     const llms = read('llms.txt')
     expect(llms).toMatch(/GDPR/)

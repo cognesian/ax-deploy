@@ -38,6 +38,7 @@ describe('billing (Polar)', () => {
     provider: 'polar',
     organizationId: '3f2b8c1e-7a4d-4e9b-9c2a-1d5e6f7a8b9c',
     checkoutUrl: 'https://example.com/buy',
+    price: { amount: 9, currency: 'USD', type: 'one_time' },
   }
 
   it('acepta solo datos públicos y pone sandbox en false por defecto', () => {
@@ -52,6 +53,11 @@ describe('billing (Polar)', () => {
     expect(() => parseConfig({ ...base, billing: { ...billing, provider: 'stripe' } })).toThrow()
     expect(() => parseConfig({ ...base, billing: { ...billing, organizationId: 'cognesian' } })).toThrow(/UUID/)
     expect(() => parseConfig({ ...base, billing: { ...billing, checkoutUrl: 'http://example.com' } })).toThrow(/https/)
+  })
+
+  it('exige el precio dentro de billing', () => {
+    const { price: _p, ...noPrice } = billing
+    expect(() => parseConfig({ ...base, billing: noPrice })).toThrow(/price/)
   })
 })
 

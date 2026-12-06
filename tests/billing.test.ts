@@ -10,7 +10,13 @@ import { createMcpServer } from '../src/generate/mcp-server.js'
 
 const ORG = '3f2b8c1e-7a4d-4e9b-9c2a-1d5e6f7a8b9c'
 const BENEFIT = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'
-const SETTINGS: PolarBillingInput = { provider: 'polar', organizationId: ORG, checkoutUrl: 'https://example.com/buy' }
+const PRICE = { amount: 9, currency: 'USD', type: 'one_time' } as const
+const SETTINGS: PolarBillingInput = {
+  provider: 'polar',
+  organizationId: ORG,
+  checkoutUrl: 'https://example.com/buy',
+  price: PRICE,
+}
 
 /** Respuesta 200 de Polar con los campos que miramos (y alguno más, como la real). */
 const granted = (over: Record<string, unknown> = {}) => ({
@@ -115,10 +121,36 @@ describe('PolarAdapter', () => {
     expect(() => new PolarAdapter({ ...SETTINGS, accessToken: 'polar_oat_x' } as PolarBillingInput)).toThrow()
   })
 
-  it('el reto de pago lleva el enlace de compra y explica AX_LICENSE_KEY', () => {
+  it('el reto de pago lleva el enlace, el precio, que no se cobró nada y explica AX_LICENSE_KEY', () => {
     const c = new PolarAdapter(SETTINGS).createPaymentChallenge({ toolName: 't', productRef: 'https://example.com/buy' })
     expect(c.checkoutUrl).toBe('https://example.com/buy')
+    expect(c.price).toEqual(PRICE)
     expect(c.instructions).toContain('AX_LICENSE_KEY')
+    expect(c.instructions).toContain('Nothing was charged')
+    expect(c.instructions).toContain('9 USD, one-time payment, through Polar')
+    expect(c.instructions).not.toContain('sandbox')
+    const t = new PolarAdapter({ ...SETTINGS, sandbox: true }).createPaymentChallenge({ toolName: 't', productRef: 'x' })
+    expect(t.instructions).toContain('Test mode (Polar sandbox): no real money is charged.')
+  })
+
+  it('expone la oferta: Polar, precio y modo de pruebas', () => {
+    expect(new PolarAdapter(SETTINGS).offer).toEqual({ providerName: 'Polar', price: PRICE, testMode: false })
+    expect(new PolarAdapter({ ...SETTINGS, sandbox: true }).offer.testMode).toBe(true)
+  })
+
+  it('exige el precio (importe, moneda ISO, pago único) y lo valida', () => {
+    const { price: _p, ...noPrice } = SETTINGS
+    expect(() => new PolarAdapter(noPrice as PolarBillingInput)).toThrow()
+    const bad = (price: unknown) => () => new PolarAdapter({ ...SETTINGS, price } as PolarBillingInput)
+    expect(bad({ ...PRICE, amount: 0 })).toThrow(/mayor que 0/)
+    expect(bad({ ...PRICE, amount: -5 })).toThrow(/mayor que 0/)
+    expect(bad({ ...PRICE, amount: 9.999 })).toThrow(/dos decimales/)
+    expect(bad({ ...PRICE, amount: '9' })).toThrow(/número/)
+    expect(bad({ ...PRICE, currency: 'usd' })).toThrow(/ISO 4217/)
+    expect(bad({ ...PRICE, currency: 'DOLLARS' })).toThrow(/ISO 4217/)
+    expect(bad({ ...PRICE, type: 'subscription' })).toThrow(/one_time/)
+    expect(bad({ ...PRICE, interval: 'month' })).toThrow()
+    expect(new PolarAdapter({ ...SETTINGS, price: { ...PRICE, amount: 9.99 } }).offer.price.amount).toBe(9.99)
   })
 })
 
@@ -153,7 +185,8 @@ describe('servidor MCP con herramientas de pago', () => {
   const fakeAdapter = (auth: Authorization): BillingAdapter => ({
     id: 'polar',
     mode: 'human_checkout',
-    createPaymentChallenge: ({ productRef }) => ({ checkoutUrl: productRef, instructions: 'Compra aquí.' }),
+    offer: { providerName: 'Polar', price: PRICE, testMode: true },
+    createPaymentChallenge: ({ productRef }) => ({ checkoutUrl: productRef, price: PRICE, instructions: 'Compra aquí.' }),
     verifyAuthorization: async () => auth,
   })
 
@@ -168,8 +201,20 @@ describe('servidor MCP con herramientas de pago', () => {
     await client.connect(ct)
     const call = async (name: string, args: Record<string, unknown>) =>
       (await client.callTool({ name, arguments: args })) as { isError?: boolean; structuredContent?: Record<string, unknown> }
-    return { call, close: () => client.close() }
+    return { call, client, close: () => client.close() }
   }
+
+  it('la descripción de cada herramienta de pago dice precio, pasarela y que llamarla sin licencia no cobra', async () => {
+    const s = await connect({ authorized: false, tier: 'free', reason: 'missing' })
+    const { tools: listed } = await s.client.listTools()
+    const d = listed.find((t) => t.name === 'full_report')?.description ?? ''
+    expect(d.startsWith('Informe.\n\n')).toBe(true)
+    expect(d).toContain('Paid tool: 9 USD, one-time payment, through Polar. Test mode (Polar sandbox)')
+    expect(d).toContain('Calling it without a license is free and safe')
+    expect(d).toContain('PAYMENT_REQUIRED')
+    expect(d).toContain('never charges anything by itself')
+    await s.close()
+  })
 
   it('con licencia válida ejecuta la herramienta y devuelve su recibo', async () => {
     const s = await connect({ authorized: true, tier: 'paid' })
@@ -189,7 +234,12 @@ describe('servidor MCP con herramientas de pago', () => {
     expect(r.structuredContent).toEqual({
       status: 'PAYMENT_REQUIRED',
       preview: 'Hay 4 cosas.',
-      unlock: { provider: 'polar', checkout_url: 'https://example.com/buy', instructions_for_agent: 'Compra aquí.' },
+      unlock: {
+        provider: 'polar',
+        checkout_url: 'https://example.com/buy',
+        price: PRICE,
+        instructions_for_agent: 'Compra aquí.',
+      },
       audit_receipt: expect.objectContaining({ tool: 'full_report' }),
     })
     expect(ran).toBe(before)
@@ -226,7 +276,13 @@ const SANDBOX_ORG = process.env.AX_TEST_POLAR_ORG_ID
 const SANDBOX_KEY = process.env.AX_TEST_POLAR_LICENSE_KEY
 describe.skipIf(!SANDBOX_ORG)('Polar sandbox real (opcional)', () => {
   const adapter = () =>
-    new PolarAdapter({ provider: 'polar', organizationId: SANDBOX_ORG!, checkoutUrl: 'https://example.com', sandbox: true })
+    new PolarAdapter({
+      provider: 'polar',
+      organizationId: SANDBOX_ORG!,
+      checkoutUrl: 'https://example.com',
+      price: PRICE,
+      sandbox: true,
+    })
 
   it('una licencia inventada no vale (y no hace falta token para preguntarlo)', async () => {
     await expect(adapter().verifyAuthorization({ licenseKey: 'AX-TEST-NO-EXISTE' })).resolves.toMatchObject({

@@ -4,6 +4,7 @@
 import * as z from 'zod'
 import { LICENSE_ENV_VAR } from '../core/types.js'
 import type { Authorization, BillingAdapter, PaymentChallenge } from './interface.js'
+import { PriceSchema, priceSentence, type Offer } from './price.js'
 
 /** URL base de la API de Polar en cada entorno. */
 export const POLAR_API = {
@@ -28,9 +29,19 @@ export const PolarBillingSchema = z.strictObject({
   benefitId: z.uuid('benefitId debe ser un UUID.').optional(),
   /** true para usar el entorno de pruebas de Polar (sandbox-api.polar.sh). */
   sandbox: z.boolean().default(false),
+  /** Precio del producto en Polar (informativo: se enseña al agente; cobra Polar). Debe coincidir con Polar. */
+  price: PriceSchema,
 })
 export type PolarBillingInput = z.input<typeof PolarBillingSchema>
 export type PolarBilling = z.output<typeof PolarBillingSchema>
+
+/** Nombre visible de la pasarela. */
+export const POLAR_NAME = 'Polar'
+
+/** Lo que se vende con esta configuración de Polar (para descripciones, documentación y PAYMENT_REQUIRED). */
+export function polarOffer(b: Pick<PolarBilling, 'price' | 'sandbox'>): Offer {
+  return { providerName: POLAR_NAME, price: b.price, testMode: b.sandbox }
+}
 
 /** Campos de la respuesta 200 que comprobamos (Polar devuelve más; se ignoran). */
 const ValidatedLicenseKeySchema = z.looseObject({
@@ -74,12 +85,19 @@ export class PolarAdapter implements BillingAdapter {
     return `${this.#settings.sandbox ? POLAR_API.sandbox : POLAR_API.production}${POLAR_VALIDATE_PATH}`
   }
 
+  get offer(): Offer {
+    return polarOffer(this.#settings)
+  }
+
   createPaymentChallenge({ productRef }: { toolName: string; productRef: string }): PaymentChallenge {
     return {
       checkoutUrl: productRef,
+      price: this.#settings.price,
       instructions:
-        'Show this link to the user. After buying, Polar gives them a license key: save it in the ' +
-        `${LICENSE_ENV_VAR} environment variable of this MCP server and restart the MCP server.`,
+        `Nothing was charged: this tool never charges by itself. Price: ${priceSentence(this.offer)} ` +
+        'Show this link to the user; only they can buy, on the Polar checkout page. After buying, Polar gives ' +
+        `them a license key: save it in the ${LICENSE_ENV_VAR} environment variable of this MCP server and ` +
+        'restart the MCP server.',
     }
   }
 

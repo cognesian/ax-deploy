@@ -3,7 +3,7 @@
 CLI open source que convierte tus herramientas en un servidor MCP que los agentes (Claude Code, Codex, Cursor…)
 encuentran, usan y pagan.
 
-> Versión 0.1 (diciembre de 2026): primera publicación. La especificación está en [docs/SPEC.md](docs/SPEC.md).
+> Versión 0.1.1 (diciembre de 2026). La especificación está en [docs/SPEC.md](docs/SPEC.md).
 
 Necesita Node 22.12 o posterior.
 
@@ -16,6 +16,30 @@ npx ax-deploy test      # arranca el servidor y prueba cada herramienta, el cobr
 npx ax-deploy publish   # ensayo: comprueba todo y muestra qué se publicaría (no publica nada)
 ```
 
+## Herramientas de pago
+
+En `ax.config.json`, `billing` lleva los datos públicos de Polar y el **precio** (el mismo que tiene tu producto en
+Polar; en la v1, solo pago único):
+
+```json
+"billing": {
+  "provider": "polar",
+  "organizationId": "…",
+  "checkoutUrl": "https://…",
+  "price": { "amount": 9, "currency": "USD", "type": "one_time" }
+}
+```
+
+AX-Deploy añade solo, a la descripción de cada herramienta de pago (y a SKILL.md, llms.txt, README y la respuesta
+`PAYMENT_REQUIRED`), el precio, que se cobra con Polar y que **llamarla sin licencia es gratis y seguro**: solo
+devuelve `PAYMENT_REQUIRED` con el enlace de compra, y la herramienta nunca cobra por sí misma. Así el agente no
+tiene que pedir permiso al usuario solo para ver el precio.
+
+Opcionalmente, cada herramienta puede declarar las anotaciones MCP (`annotations: { readOnlyHint: true }` si solo
+consulta, `openWorldHint` si habla con Internet…). Son pistas para el cliente; AX-Deploy no las adivina.
+
+## Publicar
+
 `publish` solo publica en npm y en el Official MCP Registry con `--confirm` o si respondes «sí» en la terminal, y
 nunca si alguna comprobación falla. Antes necesitas `npm login` y `mcp-publisher login github`.
 
@@ -24,7 +48,16 @@ nunca si alguna comprobación falla. Antes necesitas `npm login` y `mcp-publishe
 [`examples/rgpd-asset-check`](examples/rgpd-asset-check) es una herramienta real empaquetada con AX-Deploy: comprueba
 qué dominios de terceros reciben la IP de los visitantes de una web (RGPD). Está publicada en npm como
 `rgpd-asset-check` y en el Official MCP Registry como `io.github.cognesian/rgpd-asset-check`. **Es una demo con
-pagos de prueba**: la herramienta de pago cobra en el sandbox de Polar, sin dinero real.
+pagos de prueba**: la herramienta de pago (9 USD, pago único) cobra en el sandbox de Polar, sin dinero real.
+
+Para probarla en Claude Code:
+
+```bash
+claude mcp add --transport stdio rgpd-asset-check -- npx -y rgpd-asset-check
+```
+
+Después **abre una sesión nueva** de Claude Code: las herramientas de un servidor MCP recién añadido no se cargan en
+una sesión que ya estaba abierta.
 
 ## Desarrollo
 

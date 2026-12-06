@@ -35,12 +35,25 @@ export interface BuildResult {
 /** Raíz del paquete ax-deploy (sirve igual desde `src/cli` en desarrollo que desde `dist/cli` instalado). */
 const OWN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
+/**
+ * Orden de búsqueda de los módulos propios. Instalado (este archivo es .js) se usa `dist`; en desarrollo (este
+ * archivo es .ts, p. ej. en los tests) se usa `src` primero, para no empaquetar una compilación vieja de `dist`.
+ */
+const OWN_SOURCES = (
+  import.meta.url.endsWith('.ts')
+    ? [
+        ['src', '.ts'],
+        ['dist', '.js'],
+      ]
+    : [
+        ['dist', '.js'],
+        ['src', '.ts'],
+      ]
+) as readonly (readonly [string, string])[]
+
 /** Ruta a un módulo propio, en .js (instalado) o .ts (desarrollo). */
 function ownModule(relFromSrc: string): string {
-  for (const [dir, ext] of [
-    ['dist', '.js'],
-    ['src', '.ts'],
-  ] as const) {
+  for (const [dir, ext] of OWN_SOURCES) {
     const p = join(OWN_ROOT, dir, `${relFromSrc}${ext}`)
     if (existsSync(p)) return p
   }

@@ -12,6 +12,7 @@ import { estimateTokens, formatTestReport, testServer, type TestReport } from '.
 const ROOT = join(import.meta.dirname, '..')
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'demo')
 const ORG = '3f2b8c1e-7a4d-4e9b-9c2a-1d5e6f7a8b9c'
+const PRICE = { amount: 9, currency: 'USD' }
 
 const answers: InitAnswers = { name: 'mi-servidor', description: 'Hace algo útil.', githubUser: 'cognesian' }
 
@@ -35,13 +36,19 @@ describe('init', () => {
     expect(() => configFromAnswers({ ...answers, name: 'Con Espacios' })).toThrow(/Nombre de paquete npm/)
     expect(() => configFromAnswers({ ...answers, description: 'x'.repeat(101) })).toThrow(/100/)
     expect(() =>
-      configFromAnswers({ ...answers, polar: { organizationId: 'no-uuid', checkoutUrl: 'https://polar.sh/x' } }),
+      configFromAnswers({ ...answers, polar: { organizationId: 'no-uuid', checkoutUrl: 'https://polar.sh/x', price: PRICE } }),
     ).toThrow(/organizationId/)
+    expect(() =>
+      configFromAnswers({
+        ...answers,
+        polar: { organizationId: ORG, checkoutUrl: 'https://polar.sh/x', price: { amount: 0, currency: 'USD' } },
+      }),
+    ).toThrow(/mayor que 0/)
   })
 
   it('escribe ax.config.json y la plantilla, y no sobrescribe sin --force', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'ax-init-'))
-    const polar = { organizationId: ORG, checkoutUrl: 'https://sandbox.polar.sh/checkout/x', sandbox: true }
+    const polar = { organizationId: ORG, checkoutUrl: 'https://sandbox.polar.sh/checkout/x', sandbox: true, price: { amount: 9, currency: 'usd' } }
     const r = await writeInitFiles(dir, { ...answers, polar })
     expect(r.created).toEqual(['ax.config.json', 'ax.tools.ts'])
     const written = JSON.parse(readFileSync(join(dir, 'ax.config.json'), 'utf8'))
@@ -51,7 +58,13 @@ describe('init', () => {
       description: 'Hace algo útil.',
       mcpName: 'io.github.cognesian/mi-servidor',
       license: 'MIT',
-      billing: { provider: 'polar', organizationId: ORG, checkoutUrl: 'https://sandbox.polar.sh/checkout/x', sandbox: true },
+      billing: {
+        provider: 'polar',
+        organizationId: ORG,
+        checkoutUrl: 'https://sandbox.polar.sh/checkout/x',
+        sandbox: true,
+        price: { amount: 9, currency: 'USD', type: 'one_time' },
+      },
     })
     expect(readFileSync(join(dir, 'ax.tools.ts'), 'utf8')).toContain("tier: 'paid'")
 
@@ -66,7 +79,7 @@ describe('init', () => {
 describe('test', () => {
   it('un proyecto recién creado con init pasa la prueba (gratis y PAYMENT_REQUIRED)', async () => {
     const dir = await tempProject()
-    const polar = { organizationId: ORG, checkoutUrl: 'https://sandbox.polar.sh/checkout/x', sandbox: true }
+    const polar = { organizationId: ORG, checkoutUrl: 'https://sandbox.polar.sh/checkout/x', sandbox: true, price: PRICE }
     await writeInitFiles(dir, { ...answers, polar })
     const r = await testServer({ cwd: dir })
     expect(formatTestReport(r)).toContain('todo en verde')

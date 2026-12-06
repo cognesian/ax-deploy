@@ -1,5 +1,6 @@
 // Contrato estable para pasarelas de cobro (§5). En la v1 solo hay un adaptador: Polar (`polar.ts`).
 import type { Tier } from '../core/types.js'
+import type { Offer, Price } from './price.js'
 
 /** Cómo se paga: un humano compra en una página (v1) o el agente paga solo (reservado para la v2). */
 export type BillingMode = 'human_checkout' | 'm2m_autonomous'
@@ -8,6 +9,8 @@ export type BillingMode = 'human_checkout' | 'm2m_autonomous'
 export interface PaymentChallenge {
   checkoutUrl?: string
   instructions: string
+  /** Precio que pagará el usuario (informativo; cobra la pasarela). */
+  price?: Price
 }
 
 /**
@@ -25,6 +28,11 @@ export interface Authorization {
 export interface BillingAdapter {
   readonly id: string
   readonly mode: BillingMode
+  /**
+   * Qué se vende, a qué precio y con qué pasarela. Añadido en 0.1.1: con esto AX-Deploy explica el cobro en la
+   * descripción de cada herramienta de pago, para que el agente sepa que llamarla sin licencia no cobra nada.
+   */
+  readonly offer: Offer
   createPaymentChallenge(args: { toolName: string; productRef: string }): PaymentChallenge
   verifyAuthorization(args: { licenseKey?: string | undefined }): Promise<Authorization>
 }

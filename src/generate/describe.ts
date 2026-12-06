@@ -1,4 +1,6 @@
 import * as z from 'zod'
+import { polarOffer, type PolarBilling } from '../billing/polar.js'
+import { formatPrice, paidToolNotice, priceSentence } from '../billing/price.js'
 import { assertToolList } from '../core/define-tool.js'
 import type { Tier, ToolDefinition } from '../core/types.js'
 
@@ -135,3 +137,28 @@ export function testPaymentsNotice(
     'sandbox test license keys unlock them.'
   )
 }
+
+/**
+ * Texto de cobro para la documentación de una herramienta de pago: el mismo que AX-Deploy añade a su descripción en
+ * el servidor MCP (precio, Polar y que llamarla sin licencia es gratis y seguro). `undefined` si no aplica.
+ */
+export function paidNoticeFor(billing: PolarBilling | undefined, tier: Tier): string | undefined {
+  return billing && tier === 'paid' ? paidToolNotice(polarOffer(billing)) : undefined
+}
+
+/** `9 USD, one-time payment, through Polar.` (+ modo de pruebas) según la configuración, o `undefined` sin cobro. */
+export function priceSentenceFor(billing: PolarBilling | undefined): string | undefined {
+  return billing ? priceSentence(polarOffer(billing)) : undefined
+}
+
+/** Versión corta para tablas y resúmenes: `9 USD, one-time, via Polar` (+ `, test mode`). */
+export function shortPriceFor(billing: PolarBilling | undefined): string | undefined {
+  if (!billing) return undefined
+  const o = polarOffer(billing)
+  return `${formatPrice(o.price)}, one-time, via ${o.providerName}${o.testMode ? ', test mode' : ''}`
+}
+
+/** Aviso para Claude Code: las herramientas de un servidor recién añadido solo aparecen en una sesión nueva. */
+export const NEW_SESSION_NOTE =
+  'After `claude mcp add`, start a new Claude Code session: the tools of a newly added MCP server are not loaded ' +
+  'into a session that was already open.'
