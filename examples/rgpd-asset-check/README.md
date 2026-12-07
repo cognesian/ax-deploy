@@ -38,12 +38,24 @@ compra de Polar; la herramienta nunca cobra por sí misma. Las dos herramientas 
    - `conditional`: solo en ciertas condiciones (carga diferida, una de varias imágenes, dentro de `<noscript>`…);
    - `unconfirmed`: aparece pero no se puede confirmar (citado dentro de un script, `dns-prefetch`, scripts
      bloqueados por la herramienta de cookies, `<template>`…). Se dice, no se cuenta como fuga.
-3. **Clasificación** (`src/catalog.ts`): catálogo fijo de proveedores conocidos. Un dominio que no está en el
+
+   Los scripts retrasados por WP Rocket («Delay JavaScript execution»: `type="text/rocketlazyloadscript"` y
+   `data-rocket-src`) se ejecutan en la primera interacción del visitante: salen como `conditional`.
+3. **Google Tag Manager** (`src/gtm.ts`, desde la v0.2): si el HTML carga un contenedor de GTM, se descarga
+   `https://www.googletagmanager.com/gtm.js?id=GTM-…` con las mismas protecciones que la página (URL construida a
+   partir del ID, nunca tomada de la página) y se lee su bloque de datos como JSON, **sin ejecutarlo**. De ahí salen
+   los servicios configurados (Google Analytics 4, Universal Analytics, Google Ads, Floodlight, etiquetas HTML e
+   imagen personalizadas, plantillas personalizadas), con sus IDs y los dominios a los que envían datos. Como no se
+   evalúan activadores ni consentimiento, esos dominios salen como `conditional` (si el contenedor se carga seguro) o
+   `unconfirmed` (si no se puede confirmar qué contenedor carga). Las etiquetas en pausa y los tipos no reconocidos se
+   listan, pero no aportan dominios. Si el archivo no tiene el formato esperado, sale como `unreadable` y no se
+   deduce nada (el formato no está documentado por Google: ver `docs/decisiones.md`).
+4. **Clasificación** (`src/catalog.ts`): catálogo fijo de proveedores conocidos. Un dominio que no está en el
    catálogo sale como «sin clasificar» (riesgo `unknown`); no se adivina. Si cambias el catálogo, sube
    `rulesetVersion` en `ax.config.json` (va en cada `audit_receipt`).
 
-Límite conocido: lo que añaden los scripts al ejecutarse o el CSS externo no se ve. La respuesta lo indica siempre
-en `scope`.
+Límite conocido: lo que añaden otros scripts al ejecutarse o el CSS externo no se ve. La respuesta lo indica
+siempre en `scope`.
 
 ## Probarlo
 

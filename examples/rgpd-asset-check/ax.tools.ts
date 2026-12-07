@@ -17,9 +17,10 @@ export default [
     tier: 'free',
     description:
       "Checks whether a web page leaks its visitors' IP address to third parties (GDPR / RGPD / DSGVO). Downloads " +
-      'the HTML of the URL (without running JavaScript) and lists the external domains the browser contacts when ' +
-      'the page loads: web fonts (e.g. Google Fonts), scripts, CDNs, analytics, embeds, images. Free. Use it when ' +
-      'asked whether a website sends visitor data or IPs to third parties or loads external resources.',
+      'the HTML of the URL and the Google Tag Manager containers it loads (without running JavaScript) and lists ' +
+      'the external domains the browser contacts: web fonts (e.g. Google Fonts), scripts, CDNs, analytics and ads ' +
+      'configured in Tag Manager, embeds, images. Free. Use it when asked whether a website sends visitor data or ' +
+      'IPs to third parties or loads external resources.',
     input,
     handler: async ({ url }) => quickScanResult(await scanUrl(url)),
     // Solo lee una web pública: no cambia nada y habla con el exterior (anotaciones MCP, ver docs/decisiones.md).

@@ -68,7 +68,7 @@ async function exercise(client: AnyClient): Promise<void> {
   // Herramienta de pago sin licencia: PAYMENT_REQUIRED con vista previa y enlace, sin filtrar el resultado.
   // (Sin AX_LICENSE_KEY no se llama a Polar: este test no usa la red.)
   const paid = await call('full_report', { url: 'https://www.example.eu' })
-  expect(paid.isError).toBe(true)
+  expect(paid.isError).toBeFalsy() // resultado normal, no un error (v0.2)
   expect(paid.structuredContent).toMatchObject({
     status: 'PAYMENT_REQUIRED',
     preview: 'Vista previa gratuita de www.example.eu.',

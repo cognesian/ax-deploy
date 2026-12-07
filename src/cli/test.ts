@@ -92,6 +92,9 @@ function checkPaidLocked(t: ToolInfo, res: CallResult, version: string): ToolChe
   const base = { tool: t.name, tier: t.tier } as const
   const sc = res.structuredContent
   if (!isObj(sc)) return { ...base, status: 'fail', detail: 'la respuesta no trae structuredContent' }
+  if (res.isError) {
+    return { ...base, status: 'fail', detail: 'PAYMENT_REQUIRED no debe ir marcado como isError (es un resultado normal)' }
+  }
   if (sc.status !== 'PAYMENT_REQUIRED') {
     return { ...base, status: 'fail', detail: `sin licencia debía dar PAYMENT_REQUIRED y dio ${String(sc.status ?? 'un resultado')}` }
   }

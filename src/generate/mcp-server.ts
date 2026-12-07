@@ -166,7 +166,9 @@ export function createMcpServer(
                 unlock,
                 audit_receipt: receipt(input),
               },
-              true,
+              // No es un error: la herramienta respondió lo que debía (vista previa + cómo desbloquearla). La
+              // especificación MCP reserva isError para llamadas que terminaron en error (docs/decisiones.md, v0.2).
+              false,
             )
           }
         }

@@ -3,7 +3,7 @@
 CLI open source que convierte tus herramientas en un servidor MCP que los agentes (Claude Code, Codex, Cursor…)
 encuentran, usan y pagan.
 
-> Versión 0.1.1 (diciembre de 2026). La especificación está en [docs/SPEC.md](docs/SPEC.md).
+> Versión 0.2.0 (diciembre de 2026). La especificación está en [docs/SPEC.md](docs/SPEC.md).
 
 Necesita Node 22.12 o posterior.
 

@@ -384,3 +384,103 @@ Formato: fecha · decisión · fuente consultada (URL).
   publish: io.github.armapi/*»): el token iniciaba sesión, pero no podía leer el rol de Owner en `cognesian`. Funcionó
   un token **clásico con solo el permiso `read:org`**, como indica el propio error del registro (7 días de caducidad
   y revocarlo al acabar). Mismo comando de siempre (`MCP_GITHUB_TOKEN` con `read -rs`).
+
+## Versión 0.2 · Contenedores de Google Tag Manager y `PAYMENT_REQUIRED` sin `isError`
+
+- 2026-12-07 · **Motivo** (prueba real con la 0.1.1): en https://foundvalencia.com/ el agente comparó `quick_scan` con
+  su navegador y avisó de que nos quedábamos cortos: solo 2 dominios en el HTML, mientras Google Analytics, Google
+  Ads, Tag Manager y reCAPTCHA se cargaban con JavaScript. Causas, comprobadas en el HTML: el fragmento de GTM elige
+  el contenedor con JavaScript entre 4 IDs según el dominio (`.com`, `.es`, `.fr`, `.nl`) y, como reCAPTCHA, va
+  **retrasado por WP Rocket** (`type="text/rocketlazyloadscript"`), así que ni siquiera salía como «no confirmado».
+  reCAPTCHA no llega por GTM: lo carga WP Rocket desde el HTML (`data-rocket-src`).
+
+### A) Contenedores de GTM
+
+- 2026-12-07 · **Formato del contenedor: estable en la práctica, pero NO documentado por Google.** Un contenedor
+  publicado (`https://www.googletagmanager.com/gtm.js?id=GTM-…`) es JavaScript con un bloque `var data = {…}` en
+  JSON válido (`resource` con `version`, `macros`, `tags`, `predicates`, `rules`; además `runtime`, `permissions`,
+  `security_groups`…) seguido del código de Google. Comprobaciones:
+  - Google no publica ese formato. El «Tag Dictionary Reference» de la API de Tag Manager (tipos de etiqueta) **ya no
+    existe** (404 en .com y .cn, v1 y v2); copia archivada del 2025-01-23: tipos `html`, `img`, `awct`, `sp`, `flc`,
+    `fls`, escuchas `lcl`, `fsl`, `cl`, `tl`, `jel`, `hl`…, pero no `ua`, `googtag` ni `gaawe`, y con nombres de
+    parámetros de la API (`googleConversionId`) distintos de los del archivo publicado (`vtp_conversionId`): el formato
+    de la API no es el del archivo · https://web.archive.org/web/20250123113525/https://developers.google.com/tag-platform/tag-manager/api/v2/tag-dictionary-reference
+  - Terceros leen el mismo bloque igual (no es una garantía): https://dev.to/devsignal_eng/unpacking-google-tag-manager-gtmjs-ad-pixels-statically-in-go-without-headless-chrome-593p ·
+    https://github.com/pionxzh/wakaru/pull/253 · https://github.com/pionxzh/wakaru/pull/254
+  - Los 4 contenedores actuales de foundvalencia tienen exactamente esa estructura. Quise compararla con contenedores
+    antiguos del Internet Archive, pero estaba fuera de servicio: **no verificado** en el tiempo.
+  - Consecuencia: el código es defensivo. Si no hay `var data = {` o no es JSON con `resource.tags` como lista, el
+    contenedor sale `unreadable` y no se deduce nada. Una tabla fija interpreta las etiquetas; lo desconocido se lista
+    por su nombre interno (`unrecognized_tags`), nunca se adivina.
+- 2026-12-07 · **Qué se deduce con seguridad:** que el contenedor publicado (versión incluida en el informe) configura
+  una etiqueta de un tipo dado; sus IDs cuando están escritos tal cual o en una variable constante (`__c`); que una
+  etiqueta está en pausa (`__paused`, con su tipo original); el HTML de las etiquetas HTML personalizadas (se analiza
+  con el mismo extractor que la página); la URL de las etiquetas de imagen personalizadas; y los hosts que los
+  permisos de una plantilla personalizada le dejan contactar.
+  **Qué no:** si una etiqueta se dispara (no se evalúan activadores ni consentimiento: por eso sus dominios salen como
+  `conditional` con `gtm_tag`, nunca como `page_load`); qué hace una plantilla personalizada con sus permisos (sale
+  `unconfirmed` con `gtm_permission`); IDs que dependen de variables no constantes (se omiten); los destinos de una
+  etiqueta de Google `GT-…` (no se ven en el contenedor); y qué contenedor carga cuando el ID se elige con JavaScript
+  (todos salen `unconfirmed` con `gtm_unconfirmed`).
+- 2026-12-07 · **Detección en el HTML** (sin ejecutar nada): (1) `<script src>` de `*.googletagmanager.com` con ruta
+  `/gtm.js` e `id=GTM-…`; es el fragmento actual de Google · https://support.google.com/tagmanager/answer/14847097;
+  (2) el fragmento clásico `(function(w,d,s,l,i){…})(window,document,'script','dataLayer','GTM-XXXX')` con el ID
+  escrito tal cual en la llamada → se carga cuando se ejecuta el script (también en la guía CSP); (3) si un script con
+  el cargador de GTM solo menciona IDs (caso foundvalencia) → `unconfirmed` (`inline_script`); (4) fragmento dentro de
+  un script con `type` de datos (bloqueado por la herramienta de cookies) → `unconfirmed` (`inert_script_type`).
+  Formato del ID: Google solo dice que «empieza por GTM» (ejemplo `GTM-AB12CDE3`); regla propia `GTM-[A-Z0-9]{4,12}`.
+  Un «GTM-…» suelto sin el cargador de GTM no cuenta. Cargadores en dominios propios (GTM en servidor) no se detectan.
+- 2026-12-07 · **Descarga:** la URL siempre se construye con el ID en `https://www.googletagmanager.com/gtm.js`, nunca
+  se toma de la página. Mismas protecciones que la página (`fetchScript` comparte código con `fetchPage`: IP real
+  comprobada, redirecciones revisadas, 5 MiB descomprimido), pero solo tipos MIME de JavaScript (lista WHATWG). Hasta
+  5 contenedores por página, en paralelo, 10 s cada uno; el resto sale `not_downloaded`. Sin `gtm_auth`/`gtm_preview`:
+  se analiza el contenedor publicado en vivo.
+- 2026-12-07 · **Dominios por producto** según la guía oficial de CSP para Tag Manager:
+  GA4 → `*.google-analytics.com`; Google Ads (conversión y remarketing) → `www.googleadservices.com`,
+  `googleads.g.doubleclick.net`, `pagead2.googlesyndication.com`; Floodlight → `ad.doubleclick.net`,
+  `*.fls.doubleclick.net`. Se omiten `www.google.com` y `*.google.<TLD>` (compartidos por muchos servicios de Google:
+  el catálogo no los podría clasificar) y `www.googletagmanager.com` (ya sale por el propio contenedor). Los comodines
+  se escriben sin `*.` (`google-analytics.com` = ese dominio y sus subdominios) ·
+  https://developers.google.com/tag-platform/security/guides/csp
+- 2026-12-07 · Tipos reconocidos: `googtag` (`G-` → GA4, `AW-` → Google Ads, otro → «Google tag» sin dominios),
+  `gaawc`/`gaawe` (GA4), `ua`/`ga` (Universal Analytics; ID también desde la variable de configuración `__gas`),
+  `awct`/`sp` (Google Ads; el `conversionId` numérico se muestra como `AW-…`), `flc`/`fls` (Floodlight), `html`,
+  `img`, `cvt_*` (plantillas). Se ignoran las escuchas de activadores (las del diccionario y cualquier entrada con
+  `vtp_uniqueTriggerId`) y el vinculador de conversiones `gclidw`, que guarda el clic en cookies propias
+  (https://support.google.com/tagmanager/answer/7549390). Etiquetas de terceros integradas en GTM (Bing `baut`,
+  Hotjar `hjtc`…) salen como no reconocidas: sin documentación oficial de esos nombres no les asignamos dominios.
+- 2026-12-07 · Universal Analytics dejó de procesar datos el 1-7-2023 (propiedades estándar) y se borró desde el
+  1-7-2024; Google dice que reutiliza esas etiquetas para GA4 si siguen en la web. Por eso se informa como
+  configurada y con sus dominios, sin afirmar nada más · https://support.google.com/analytics/answer/11583528
+- 2026-12-07 · Permisos de plantillas personalizadas (`inject_script`, `send_pixel`, `inject_hidden_iframe`: «List of
+  URL patterns»). La documentación no da la gramática de los patrones: se toma solo el host y se quita un `*.` inicial ·
+  https://developers.google.com/tag-platform/tag-manager/templates/permissions
+- 2026-12-07 · **WP Rocket («Delay JavaScript execution»):** cambia el `type` del script por
+  `text/rocketlazyloadscript`, guarda el `src` en `data-rocket-src` (y el tipo original en `data-rocket-type`) y
+  ejecuta los scripts en la primera interacción (teclado, ratón, toque, rueda, clic, scroll…); la documentación no
+  menciona un tiempo máximo. Nueva condición `on_interaction` → `conditional`; los scripts en línea retrasados se
+  analizan como los normales (actualizada el 2026-11-27) · https://wp-rocket.me/docs/delay-javascript-execution/
+- 2026-12-07 · Salida: `tag_manager` en `quick_scan` (servicios e IDs por contenedor) y en `full_report` (además,
+  dominios por servicio y versión del contenedor); los dominios deducidos se suman a las listas normales y su
+  `example` dice de qué contenedor y etiqueta salen. `scope` lo explica. `rulesetVersion` sube a `2026.12.1`.
+  Tamaño: en foundvalencia `full_report` pasa de ~3.500 a ~9.100 caracteres (≈2.300 tokens, por encima del aviso
+  orientativo de 1.500 de `ax-deploy test`): son 4 contenedores; se acepta porque es la información que faltaba.
+
+### B) `PAYMENT_REQUIRED` sin `isError`
+
+- 2026-12-07 · **Especificación MCP vigente: 2026-07-28.** `CallToolResult.isError` es **opcional**: «Whether the tool
+  call ended in an error», y si falta se entiende que la llamada fue bien. Los errores de la herramienta se marcan
+  con `isError: true` (ejemplos: fallos de API, entrada no válida, errores de lógica de negocio) para que el modelo
+  pueda corregirse y reintentar. **Nada** obliga a marcar como error un resultado que pide una acción al usuario, y no
+  hay ningún campo estándar de pago · https://modelcontextprotocol.io/specification/versioning ·
+  https://modelcontextprotocol.io/specification/2026-07-28/server/tools ·
+  https://raw.githubusercontent.com/modelcontextprotocol/modelcontextprotocol/main/schema/2026-07-28/schema.ts
+- 2026-12-07 · **Decisión:** `PAYMENT_REQUIRED` se devuelve como **resultado normal estructurado** (sin `isError`).
+  La herramienta hizo lo que debía (vista previa + cómo desbloquearla); el agente no tiene nada que corregir ni
+  reintentar. Así la app de escritorio de Claude Code deja de mostrarlo como «Fallido» en rojo. Siguen con
+  `isError: true` los fallos reales: error del handler y Polar sin responder (`status: 'ERROR'`). Cambia la decisión
+  del paso 0.4. `ax-deploy test` ahora exige que `PAYMENT_REQUIRED` no lleve `isError`.
+- 2026-12-07 · Alternativas vistas y no adoptadas: la elicitación en modo URL («essential for auth flows, payment
+  processing»; el error `-32042` solo existía en 2025-11-25) y `InputRequiredResult` de 2026-07-28. Exigen soporte del
+  cliente y cambian el flujo; quedan para estudiarlas después · https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation
+- 2026-12-07 · Versiones locales **0.2.0** de `ax-deploy` y de `rgpd-asset-check` (sin publicar).

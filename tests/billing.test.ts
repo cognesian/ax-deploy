@@ -230,7 +230,8 @@ describe('servidor MCP con herramientas de pago', () => {
     const s = await connect({ authorized: false, tier: 'free', reason: 'missing' })
     const before = ran
     const r = await s.call('full_report', { n: 4 })
-    expect(r.isError).toBe(true)
+    // Resultado normal estructurado, no un error (la especificación MCP reserva isError para fallos).
+    expect(r.isError).toBeFalsy()
     expect(r.structuredContent).toEqual({
       status: 'PAYMENT_REQUIRED',
       preview: 'Hay 4 cosas.',

@@ -1,5 +1,6 @@
-// Descarga segura del HTML de una página. Solo http/https, con tiempo máximo y tamaño máximo, siguiendo
-// redirecciones a mano (cada salto se vuelve a comprobar) y sin ejecutar nada: solo se lee el texto.
+// Descarga segura del HTML de una página (y de scripts como texto, p. ej. contenedores de GTM). Solo http/https,
+// con tiempo máximo y tamaño máximo, siguiendo redirecciones a mano (cada salto se vuelve a comprobar) y sin
+// ejecutar nada: solo se lee el texto.
 // Se usa `node:http`/`node:https` (y no `fetch`) para poder comprobar la IP real antes de conectar (`lookup`).
 import http from 'node:http'
 import https from 'node:https'
@@ -42,6 +43,7 @@ export type FetchErrorCode =
   | 'TOO_MANY_REDIRECTS'
   | 'HTTP_STATUS'
   | 'NOT_HTML'
+  | 'NOT_JAVASCRIPT'
   | 'NETWORK'
 
 /** Error de descarga con un código estable y un mensaje apto para el agente. */
@@ -56,8 +58,38 @@ export class FetchPageError extends Error {
 
 const HTML_TYPES = new Set(['text/html', 'application/xhtml+xml'])
 
+/** Tipos MIME de JavaScript (WHATWG «JavaScript MIME type essence match»), para descargar scripts como texto. */
+const JS_TYPES = new Set([
+  'application/ecmascript', 'application/javascript', 'application/x-ecmascript', 'application/x-javascript',
+  'text/ecmascript', 'text/javascript', 'text/javascript1.0', 'text/javascript1.1', 'text/javascript1.2',
+  'text/javascript1.3', 'text/javascript1.4', 'text/javascript1.5', 'text/jscript', 'text/livescript',
+  'text/x-ecmascript', 'text/x-javascript',
+])
+
+/** Qué se espera descargar: cabecera Accept, tipos admitidos y error si llega otra cosa. */
+interface Expected {
+  accept: string
+  types: ReadonlySet<string>
+  wrongType: FetchErrorCode
+  wrongTypeMessage: (mime: string) => string
+}
+
+const EXPECT_HTML: Expected = {
+  accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+  types: HTML_TYPES,
+  wrongType: 'NOT_HTML',
+  wrongTypeMessage: (mime) => `The URL is not an HTML page (content type ${mime}).`,
+}
+
+const EXPECT_JS: Expected = {
+  accept: 'application/javascript,text/javascript;q=0.9,*/*;q=0.1',
+  types: JS_TYPES,
+  wrongType: 'NOT_JAVASCRIPT',
+  wrongTypeMessage: (mime) => `The URL is not a JavaScript file (content type ${mime}).`,
+}
+
 /** Hace una petición GET y devuelve la respuesta sin leer el cuerpo. Nunca sigue redirecciones por sí sola. */
-function requestOnce(url: URL, guard: AddressGuard, signal: AbortSignal): Promise<http.IncomingMessage> {
+function requestOnce(url: URL, guard: AddressGuard, signal: AbortSignal, accept: string): Promise<http.IncomingMessage> {
   return new Promise((resolve, reject) => {
     const mod = url.protocol === 'https:' ? https : http
     const req = mod.request(
@@ -66,7 +98,7 @@ function requestOnce(url: URL, guard: AddressGuard, signal: AbortSignal): Promis
         method: 'GET',
         headers: {
           'user-agent': DEFAULTS.userAgent,
-          accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+          accept,
           'accept-encoding': 'gzip, deflate, br',
         },
         // Resolución DNS vigilada: la conexión solo va a direcciones públicas comprobadas.
@@ -141,6 +173,34 @@ function toFetchError(e: unknown, signal: AbortSignal, timeoutMs: number): Fetch
  * error.
  */
 export async function fetchPage(input: string, opts: FetchOptions = {}): Promise<FetchedPage> {
+  const r = await fetchText(input, opts, EXPECT_HTML)
+  return { requestedUrl: input, finalUrl: r.finalUrl, status: r.status, html: r.text, bytes: r.bytes, redirects: r.redirects }
+}
+
+export interface FetchedScript {
+  requestedUrl: string
+  finalUrl: string
+  status: number
+  /** Código fuente como texto. Nunca se ejecuta. */
+  text: string
+  bytes: number
+  redirects: string[]
+}
+
+/**
+ * Descarga un archivo JavaScript como texto, con las mismas protecciones que `fetchPage` (direcciones, tiempo,
+ * tamaño, redirecciones). Solo se lee: nunca se ejecuta.
+ */
+export async function fetchScript(input: string, opts: FetchOptions = {}): Promise<FetchedScript> {
+  const r = await fetchText(input, opts, EXPECT_JS)
+  return { requestedUrl: input, ...r }
+}
+
+async function fetchText(
+  input: string,
+  opts: FetchOptions,
+  expected: Expected,
+): Promise<{ finalUrl: string; status: number; text: string; bytes: number; redirects: string[] }> {
   const timeoutMs = opts.timeoutMs ?? DEFAULTS.timeoutMs
   const maxBytes = opts.maxBytes ?? DEFAULTS.maxBytes
   const maxRedirects = opts.maxRedirects ?? DEFAULTS.maxRedirects
@@ -159,7 +219,7 @@ export async function fetchPage(input: string, opts: FetchOptions = {}): Promise
   try {
     for (;;) {
       checkTarget(url, guard)
-      const res = await requestOnce(url, guard, controller.signal)
+      const res = await requestOnce(url, guard, controller.signal, expected.accept)
       const status = res.statusCode ?? 0
 
       if (status >= 300 && status < 400 && res.headers.location) {
@@ -183,9 +243,9 @@ export async function fetchPage(input: string, opts: FetchOptions = {}): Promise
       }
       const contentType = String(res.headers['content-type'] ?? '')
       const mime = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
-      if (mime && !HTML_TYPES.has(mime)) {
+      if (mime && !expected.types.has(mime)) {
         res.destroy()
-        throw new FetchPageError('NOT_HTML', `The URL is not an HTML page (content type ${mime}).`)
+        throw new FetchPageError(expected.wrongType, expected.wrongTypeMessage(mime))
       }
       const declared = Number(res.headers['content-length'])
       if (Number.isFinite(declared) && declared > maxBytes) {
@@ -193,14 +253,7 @@ export async function fetchPage(input: string, opts: FetchOptions = {}): Promise
         throw new FetchPageError('TOO_LARGE', `The page is larger than the ${maxBytes} byte limit; it was not analyzed.`)
       }
       const body = await readBody(res, maxBytes)
-      return {
-        requestedUrl: input,
-        finalUrl: url.href,
-        status,
-        html: decode(body, contentType),
-        bytes: body.length,
-        redirects,
-      }
+      return { finalUrl: url.href, status, text: decode(body, contentType), bytes: body.length, redirects }
     }
   } catch (e) {
     throw toFetchError(e, controller.signal, timeoutMs)

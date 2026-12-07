@@ -25,6 +25,7 @@ export type ResourceKind =
   | 'css_import'
   | 'css_url'
   | 'script_mention'
+  | 'gtm_tag'
 
 /** Por qué un recurso no se carga siempre (o no se puede confirmar). */
 export type Condition =
@@ -45,6 +46,10 @@ export type Condition =
   | 'inert_script_type'
   | 'loaded_by_script'
   | 'dns_only'
+  | 'on_interaction'
+  | 'gtm_tag'
+  | 'gtm_unconfirmed'
+  | 'gtm_permission'
 
 /** Explicación de cada condición, para el agente. */
 export const CONDITION_TEXT: Record<Condition, string> = {
@@ -66,6 +71,18 @@ export const CONDITION_TEXT: Record<Condition, string> = {
     'Script with a non-JavaScript type (often how consent tools block a script until the visitor agrees).',
   loaded_by_script: 'Address in a data-* attribute: only requested if a script loads it (consent or lazy-loading tools).',
   dns_only: 'dns-prefetch: only a DNS lookup, usually through the visitor\'s resolver; no connection to the host.',
+  on_interaction:
+    'Delayed by WP Rocket ("Delay JavaScript execution"): runs on the visitor\'s first interaction (mouse move, ' +
+    'scroll, touch, key press, click…), which almost every real visitor does.',
+  gtm_tag:
+    'Configured as a tag in the Google Tag Manager container: requested when its trigger fires (often on every ' +
+    'page) and consent settings allow it. Triggers and consent are not evaluated here.',
+  gtm_unconfirmed:
+    'Configured in a Google Tag Manager container whose loading could not be confirmed from the HTML ' +
+    '(see "tag_manager").',
+  gtm_permission:
+    'A custom tag template in the Google Tag Manager container is allowed to contact this host; whether it does ' +
+    'depends on the template code and its trigger.',
 }
 
 export interface Resource {
@@ -76,8 +93,10 @@ export interface Resource {
   kind: ResourceKind
   loading: Loading
   condition?: Condition
-  /** Etiqueta HTML donde apareció. */
+  /** Etiqueta HTML donde apareció (o «gtm» si viene de un contenedor de Google Tag Manager). */
   tag: string
+  /** De dónde sale, si no es del HTML (p. ej. «GTM-ABC123: Google Analytics 4 G-XYZ»). */
+  via?: string
 }
 
 export interface Extraction {
@@ -250,18 +269,54 @@ const JS_TYPES = new Set([
   'text/x-ecmascript', 'text/x-javascript',
 ])
 
-/** 'classic' | 'module' | otro tipo (bloque de datos, no se ejecuta ni se descarga). */
-function scriptType(attrs: Map<string, string>): 'classic' | 'module' | 'data' {
+/** Tipo falso con el que WP Rocket retrasa un script hasta la primera interacción del visitante. */
+const WP_ROCKET_DELAYED = 'text/rocketlazyloadscript'
+
+/**
+ * 'classic' | 'module' | 'delayed' (retrasado por WP Rocket hasta la primera interacción) | otro tipo (bloque de
+ * datos, no se ejecuta ni se descarga).
+ */
+function scriptType(attrs: Map<string, string>): 'classic' | 'module' | 'delayed' | 'data' {
   const raw = attrs.get('type')
   if (raw === undefined || raw.trim() === '') return 'classic'
   const t = raw.trim().toLowerCase()
   if (t === 'module') return 'module'
+  if (t === WP_ROCKET_DELAYED) return 'delayed'
   return JS_TYPES.has(t.split(';')[0]?.trim() ?? '') ? 'classic' : 'data'
 }
 
 /** Direcciones citadas en JavaScript: con esquema http(s) o «//host» justo tras unas comillas. */
 const SCRIPT_URL =
   /(?:https?:(?:\/\/|\\\/\\\/)|(?<=["'`])(?:\/\/|\\\/\\\/))((?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63})(?![A-Za-z0-9-])[^\s"'`<>\\)]*/g
+
+/** Identificador de un contenedor de Google Tag Manager (empieza por «GTM-»). */
+export const GTM_ID = /^GTM-[A-Z0-9]{4,12}$/
+const GTM_ID_IN_TEXT = /\bGTM-[A-Z0-9]{4,12}\b/g
+/** El cargador de GTM escrito dentro de un script («googletagmanager.com/gtm.js», también con «\/»). */
+const GTM_LOADER = /googletagmanager\.com(?:\/|\\\/)gtm\.js/
+/**
+ * Llamada del fragmento oficial de GTM con el ID escrito tal cual:
+ * `(window,document,'script','dataLayer','GTM-XXXX')`. Solo así sabemos sin ejecutar nada qué contenedor carga.
+ */
+const GTM_SNIPPET_CALL =
+  /\(\s*window\s*,\s*document\s*,\s*(['"])script\1\s*,\s*(['"])[A-Za-z_$][\w$]*\2\s*,\s*(['"])(GTM-[A-Z0-9]{4,12})\3\s*\)/g
+
+/** Dirección oficial de un contenedor de Google Tag Manager (siempre la construimos nosotros a partir del ID). */
+export function gtmContainerUrl(id: string): string {
+  return `https://www.googletagmanager.com/gtm.js?id=${id}`
+}
+
+/**
+ * Contenedores de GTM que carga un script en línea. Con el fragmento oficial y el ID escrito tal cual, el
+ * contenedor se carga cuando se ejecuta el script (`snippet`); si el ID solo aparece en el texto (p. ej. elegido
+ * con JavaScript entre varios), no se puede confirmar cuál carga (`mentioned`).
+ */
+export function gtmIdsInScript(text: string): { snippet: string[]; mentioned: string[] } {
+  if (!GTM_LOADER.test(text)) return { snippet: [], mentioned: [] }
+  const snippet = [...new Set([...text.matchAll(GTM_SNIPPET_CALL)].map((m) => m[4] as string))].sort()
+  const mentioned = [...new Set(text.match(GTM_ID_IN_TEXT) ?? [])].filter((id) => !snippet.includes(id)).sort()
+  return { snippet, mentioned }
+}
 
 /** Hosts que en el código son identificadores (espacios de nombres XML, vocabularios), no recursos. */
 const IDENTIFIER_HOSTS = new Set(['www.w3.org', 'w3.org', 'schema.org', 'ns.adobe.com', 'purl.org', 'xmlns.com', 'ogp.me', 'json-schema.org'])
@@ -378,17 +433,41 @@ export function extractResources(html: string, pageUrl: string): Extraction {
     switch (name) {
       case 'script': {
         const type = scriptType(attrs)
-        if (attrs.has('src')) {
-          if (type === 'data') add(get('src'), name, 'script', 'unconfirmed', 'inert_script_type', ctx)
-          else if (type === 'classic' && attrs.has('nomodule')) add(get('src'), name, 'script', 'conditional', 'nomodule', ctx)
-          else add(get('src'), name, 'script', 'page_load', undefined, ctx)
-        } else if (type !== 'data' && text) {
-          for (const m of text.matchAll(SCRIPT_URL)) {
+        // Contenedores de GTM de un script en línea: con el fragmento oficial, cuando se ejecute el script; si no,
+        // sin confirmar. En un bloque de datos (p. ej. bloqueado por la herramienta de cookies), sin confirmar.
+        const gtmInline = (loading: Loading, condition: Condition | undefined) => {
+          if (!text) return
+          const { snippet, mentioned } = gtmIdsInScript(text)
+          for (const id of snippet) add(gtmContainerUrl(id), name, 'script', loading, condition, ctx)
+          for (const id of mentioned) {
+            add(gtmContainerUrl(id), name, 'script', 'unconfirmed', type === 'data' ? 'inert_script_type' : 'inline_script', ctx)
+          }
+        }
+        const mentions = () => {
+          for (const m of (text ?? '').matchAll(SCRIPT_URL)) {
             const host = (m[1] ?? '').toLowerCase()
             if (IDENTIFIER_HOSTS.has(host)) continue
             const url = m[0].replace(/\\\//g, '/')
             add(url.startsWith('//') ? `https:${url}` : url, name, 'script_mention', 'unconfirmed', 'inline_script', ctx)
           }
+        }
+        if (type === 'delayed') {
+          // WP Rocket guarda el src original en data-rocket-src y ejecuta el script en la primera interacción.
+          const src = get('src') ?? get('data-rocket-src')
+          if (src !== undefined) add(src, name, 'script', 'conditional', 'on_interaction', ctx)
+          else {
+            gtmInline('conditional', 'on_interaction')
+            mentions()
+          }
+        } else if (attrs.has('src')) {
+          if (type === 'data') add(get('src'), name, 'script', 'unconfirmed', 'inert_script_type', ctx)
+          else if (type === 'classic' && attrs.has('nomodule')) add(get('src'), name, 'script', 'conditional', 'nomodule', ctx)
+          else add(get('src'), name, 'script', 'page_load', undefined, ctx)
+        } else if (type === 'data') {
+          gtmInline('unconfirmed', 'inert_script_type')
+        } else if (text) {
+          gtmInline('page_load', undefined)
+          mentions()
         }
         if (attrs.has('data-src')) add(get('data-src'), name, 'script', 'unconfirmed', 'loaded_by_script', ctx)
         break

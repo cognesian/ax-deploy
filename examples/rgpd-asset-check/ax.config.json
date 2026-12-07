@@ -1,12 +1,12 @@
 {
   "name": "rgpd-asset-check",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "DEMO (test payments only). GDPR check: which third-party domains get your website visitors' IP.",
   "mcpName": "io.github.cognesian/rgpd-asset-check",
   "title": "RGPD Asset Check",
   "license": "Apache-2.0",
   "repository": "https://github.com/cognesian/ax-deploy",
-  "rulesetVersion": "2026.12.0",
+  "rulesetVersion": "2026.12.1",
   "billing": {
     "provider": "polar",
     "organizationId": "e3bf8deb-0409-4efa-a0e9-041c2075933f",

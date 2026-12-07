@@ -3,12 +3,13 @@
 import { FIX_BY_CATEGORY, RISK_SCALE, findProvider, type Category, type Risk } from './catalog.js'
 import { CONDITION_TEXT, extractResources, type Condition, type Loading, type Resource, type ResourceKind } from './extract.js'
 import { fetchPage, type FetchedPage, type FetchOptions } from './fetch-page.js'
+import { analyzeContainers, findContainers, TAG_MANAGER_HOW_TO_READ, type ContainerReport, type ScriptFetcher } from './gtm.js'
 import { normalizeHost } from './net-guard.js'
 
 export const SCOPE =
-  'Only the HTML of the page was analyzed. JavaScript was not executed and external CSS files were not downloaded, ' +
-  'so resources added later by scripts or stylesheets (and anything behind a login or a cookie banner) are not ' +
-  'visible here. An empty result does not prove that no third party is contacted.'
+  'Only the page HTML and the Google Tag Manager containers it references were analyzed. JavaScript was not ' +
+  'executed and external CSS was not downloaded: resources added by other scripts or stylesheets (or behind a ' +
+  'login or cookie banner) are not visible. An empty result does not prove that no third party is contacted.'
 
 export const DISCLAIMER = 'Indicative technical check based on a fixed catalog; it is not legal advice.'
 
@@ -34,9 +35,11 @@ export interface PageAnalysis {
   url: string
   finalUrl: string
   pageHost: string
-  /** Recursos externos (de otros hosts). */
+  /** Recursos externos (de otros hosts), del HTML y de los contenedores de Google Tag Manager. */
   external: Resource[]
   truncated: boolean
+  /** Contenedores de Google Tag Manager citados en la página (si los hay). */
+  tagManager?: ContainerReport[]
 }
 
 /** Analiza un HTML ya descargado. */
@@ -99,8 +102,39 @@ export interface QuickScanResult {
   unconfirmed_domains: { domain: string; reasons: Condition[] }[]
   summary: string
   conditions: Partial<Record<Condition, string>>
+  /** Contenedores de Google Tag Manager y servicios que configuran (resumen). */
+  tag_manager?: { containers: QuickContainer[]; how_to_read: string }
   scope: string
   truncated?: true
+}
+
+interface QuickContainer {
+  id: string
+  when: Loading
+  status: ContainerReport['status']
+  services?: string[]
+  note?: string
+}
+
+function quickContainers(cs: readonly ContainerReport[]): QuickContainer[] {
+  return cs.map((c) => {
+    const q: QuickContainer = { id: c.id, when: c.when, status: c.status }
+    if (c.services) {
+      q.services = c.services.map((s) => `${s.paused ? 'PAUSED: ' : ''}${s.name}${s.ids ? ` (${s.ids.join(', ')})` : ''}`)
+      for (const t of c.unrecognized_tags ?? []) q.services.push(`unrecognized tag type: ${t}`)
+    }
+    if (c.note) q.note = c.note
+    return q
+  })
+}
+
+function tagManagerSentence(cs: readonly ContainerReport[] | undefined): string | undefined {
+  if (!cs || cs.length === 0) return undefined
+  const read = cs.filter((c) => c.status === 'analyzed').length
+  return (
+    `${countPhrase(cs.length, 'Google Tag Manager container was', 'Google Tag Manager containers were')} found` +
+    ` (${read} read); the services they configure are included (see "tag_manager").`
+  )
 }
 
 export function quickScanResult(a: PageAnalysis): QuickScanResult {
@@ -126,6 +160,8 @@ export function quickScanResult(a: PageAnalysis): QuickScanResult {
   if (unconfirmed.length > 0) {
     parts.push(`${countPhrase(unconfirmed.length, 'other domain is', 'other domains are')} mentioned but could not be confirmed from the HTML alone.`)
   }
+  const tm = tagManagerSentence(a.tagManager)
+  if (tm) parts.push(tm)
   if (confirmed.length === 0) parts.push('This does not prove there are none: see "scope".')
 
   const out: QuickScanResult = {
@@ -140,6 +176,9 @@ export function quickScanResult(a: PageAnalysis): QuickScanResult {
     summary: parts.join(' '),
     conditions: legend(usedConditions),
     scope: SCOPE,
+  }
+  if (a.tagManager && a.tagManager.length > 0) {
+    out.tag_manager = { containers: quickContainers(a.tagManager), how_to_read: TAG_MANAGER_HOW_TO_READ }
   }
   if (a.truncated) out.truncated = true
   return out
@@ -183,11 +222,16 @@ export interface FullReport {
   unconfirmed: Finding[]
   how_to_fix: Partial<Record<Category, string>>
   conditions: Partial<Record<Condition, string>>
+  /** Contenedores de Google Tag Manager: servicios que configuran, con sus IDs y dominios. */
+  tag_manager?: { containers: ContainerReport[]; how_to_read: string }
   risk_scale: string
   scope: string
   disclaimer: string
   truncated?: true
 }
+
+/** Ejemplo: la URL del HTML o, si el dominio sale de un contenedor de GTM, de qué etiqueta sale. */
+const exampleOf = (r: Resource) => shorten(r.kind === 'gtm_tag' && r.via ? `via Google Tag Manager (${r.via})` : r.url)
 
 const UNCLASSIFIED_WHY = 'Not in the catalog: this tool cannot tell who operates this host or what it does. Check it manually.'
 
@@ -217,7 +261,7 @@ function findingsFor(resources: readonly Resource[]): Finding[] {
       when,
       resource_types: sortedUnique(rs.map((r) => r.kind)),
       resources: rs.length,
-      example: shorten((shown[0] ?? first.r).url),
+      example: exampleOf(shown[0] ?? first.r),
       why: p?.why ?? UNCLASSIFIED_WHY,
     }
     const conds = conditionsOf(rs, when)
@@ -249,7 +293,8 @@ export function fullReport(a: PageAnalysis): FullReport {
       ? 'No external domain found in the HTML that receives the visitor\'s IP. This does not prove there are none: see "scope".'
       : `${countPhrase(domains, 'external domain receives', 'external domains receive')} the visitor's IP ` +
         `(risk: ${totals.high} high, ${totals.medium} medium, ${totals.low} low, ${totals.unknown} unclassified)` +
-        (unconfirmed.length > 0 ? `; ${unconfirmed.length} more could not be confirmed from the HTML alone.` : '.')
+        (unconfirmed.length > 0 ? `; ${unconfirmed.length} more could not be confirmed from the HTML alone.` : '.') +
+        (tagManagerSentence(a.tagManager) ? ` ${tagManagerSentence(a.tagManager)}` : '')
 
   const out: FullReport = {
     url: a.url,
@@ -260,6 +305,9 @@ export function fullReport(a: PageAnalysis): FullReport {
     unconfirmed,
     how_to_fix: how,
     conditions: legend(all.flatMap((f) => f.conditions ?? [])),
+    ...(a.tagManager && a.tagManager.length > 0
+      ? { tag_manager: { containers: a.tagManager, how_to_read: TAG_MANAGER_HOW_TO_READ } }
+      : {}),
     risk_scale: RISK_SCALE,
     scope: SCOPE,
     disclaimer: DISCLAIMER,
@@ -272,8 +320,25 @@ export function fullReport(a: PageAnalysis): FullReport {
 
 export type PageFetcher = (url: string, opts?: FetchOptions) => Promise<FetchedPage>
 
-/** Descarga la página (con todas las protecciones de `fetchPage`) y la analiza. */
-export async function scanUrl(url: string, fetcher: PageFetcher = fetchPage): Promise<PageAnalysis> {
+/**
+ * Añade los contenedores de Google Tag Manager que cita la página: los descarga (mismas protecciones de red), lee
+ * qué servicios configuran y suma sus dominios externos, marcados como condicionales o sin confirmar.
+ */
+export async function withTagManager(a: PageAnalysis, scriptFetcher?: ScriptFetcher): Promise<PageAnalysis> {
+  const refs = findContainers(a.external)
+  if (refs.length === 0) return a
+  const tm = await analyzeContainers(refs, a.finalUrl, scriptFetcher)
+  const external = tm.resources.filter((r) => !isFirstParty(r.host, a.pageHost))
+  const containers = tm.containers.map((c) =>
+    c.services
+      ? { ...c, services: c.services.map((s) => ({ ...s, domains: s.domains.filter((d) => !isFirstParty(d, a.pageHost)) })) }
+      : c,
+  )
+  return { ...a, external: [...a.external, ...external], tagManager: containers }
+}
+
+/** Descarga la página (con todas las protecciones de `fetchPage`), la analiza y lee sus contenedores de GTM. */
+export async function scanUrl(url: string, fetcher: PageFetcher = fetchPage, scriptFetcher?: ScriptFetcher): Promise<PageAnalysis> {
   const page = await fetcher(url)
-  return analyzeHtml(page.html, url, page.finalUrl)
+  return withTagManager(analyzeHtml(page.html, url, page.finalUrl), scriptFetcher)
 }

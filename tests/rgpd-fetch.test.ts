@@ -4,7 +4,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import zlib from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { fetchPage, type FetchPageError } from '../examples/rgpd-asset-check/src/fetch-page.js'
+import { fetchPage, fetchScript, type FetchPageError } from '../examples/rgpd-asset-check/src/fetch-page.js'
 import {
   checkTarget,
   defaultGuard,
@@ -77,6 +77,9 @@ describe('rgpd-asset-check · descarga', () => {
       if (path === '/page') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
         res.end('<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=X">')
+      } else if (path === '/container.js') {
+        res.writeHead(200, { 'content-type': 'application/javascript; charset=UTF-8', 'content-encoding': 'gzip' })
+        res.end(zlib.gzipSync('var data = {"resource":{"tags":[]}};'))
       } else if (path === '/gzip') {
         res.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })
         res.end(zlib.gzipSync('<p>comprimida</p>'))
@@ -121,6 +124,15 @@ describe('rgpd-asset-check · descarga', () => {
     expect(p.finalUrl).toBe(`${base()}/page`)
     expect(p.redirects).toEqual([`${base()}/page`])
     expect(p.html).toContain('fonts.googleapis.com')
+  })
+
+  it('descarga scripts como texto con las mismas protecciones (y solo JavaScript)', async () => {
+    const js = await fetchScript(`${base()}/redirect?to=${encodeURIComponent('/container.js')}`, { guard: testGuard() })
+    expect(js.text).toBe('var data = {"resource":{"tags":[]}};')
+    expect(js.redirects).toEqual([`${base()}/container.js`])
+    expect((await fail(fetchScript(`${base()}/page`, { guard: testGuard() }))).code).toBe('NOT_JAVASCRIPT')
+    expect((await fail(fetchScript(`${base()}/container.js`))).code).toBe('BLOCKED_ADDRESS')
+    expect((await fail(fetchScript(`${base()}/container.js`, { guard: testGuard(), maxBytes: 10 }))).code).toBe('TOO_LARGE')
   })
 
   it('descomprime gzip', async () => {
