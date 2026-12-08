@@ -505,3 +505,12 @@ Formato: fecha · decisión · fuente consultada (URL).
 - 2026-12-08 · `README.md` de AX-Deploy y de la demo en inglés como idioma principal, con enlace a `README.es.md`
   (mismo contenido, en español). Descripción del `package.json` de AX-Deploy (la que muestra npm) también en inglés.
   `docs/SPEC.md` y `docs/decisiones.md` siguen en español (los README lo indican).
+
+### Publicación de la 0.2.0
+
+- 2026-12-08 · **Publicada la 0.2.0**, pieza por pieza con el «sí» de Armando en cada una: push a GitHub (`main` hasta
+  `ea45224`), `ax-deploy@0.2.0` en npm (visible como `latest` a los ~10 s), `rgpd-asset-check@0.2.0` en npm (con
+  `mcpName` `io.github.cognesian/rgpd-asset-check`) y `io.github.cognesian/rgpd-asset-check@0.2.0` en el Official MCP
+  Registry (activo, `isLatest`, 2026-12-08 09:46 UTC). npm: `npm login` y `npm publish` en el panel Terminal, con la
+  verificación de Armando en el navegador. Registro: Armando ejecutó él mismo el comando con `read -rs` y
+  `MCP_GITHUB_TOKEN` (token clásico `read:org`), que borra el token al terminar. Pendiente: revocar ese token.
