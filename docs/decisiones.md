@@ -484,3 +484,24 @@ Formato: fecha · decisión · fuente consultada (URL).
   processing»; el error `-32042` solo existía en 2025-11-25) y `InputRequiredResult` de 2026-07-28. Exigen soporte del
   cliente y cambian el flujo; quedan para estudiarlas después · https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation
 - 2026-12-07 · Versiones locales **0.2.0** de `ax-deploy` y de `rgpd-asset-check` (sin publicar).
+
+### C) Prueba del punto 5 del §10 (licencia de prueba de Polar)
+
+- 2026-12-08 · **Superada en local con la 0.2.0 sin publicar.** Licencia de prueba del sandbox de Polar dada por
+  Armando en el chat, pasada solo como variable de entorno (`AX_LICENSE_KEY` / `AX_TEST_POLAR_LICENSE_KEY`); no está
+  en ningún archivo. Resultados: `ax-deploy test --with-license` sobre la demo en verde (`full_report` responde con
+  resultado completo y `audit_receipt`, ~353 tokens); `full_report` sin licencia → `PAYMENT_REQUIRED` sin `isError`;
+  con licencia → resultado (`url`, `findings`, `how_to_fix`, `scope`…) y `audit_receipt` con `tool`, `input_hash`,
+  `ruleset_version` `2026.12.1` y `package_version` `0.2.0` (mismo `input_hash` en las dos llamadas: mismo input);
+  los 2 tests opcionales contra el sandbox real de `tests/billing.test.ts` pasan (licencia válida para la organización
+  y el beneficio de la demo).
+- 2026-12-08 · Incidencia: las dos primeras ejecuciones de `test --with-license` fallaron con `ETIMEDOUT` al
+  descargar https://example.com en `full_report` (la licencia ya se había aceptado: llegó al handler). Con la misma
+  secuencia repetida a mano y en la tercera ejecución, todo en verde: fallo de red puntual, no del código. Se
+  devuelve como `isError` con `status: 'ERROR'`, que es lo correcto.
+
+### D) README en inglés
+
+- 2026-12-08 · `README.md` de AX-Deploy y de la demo en inglés como idioma principal, con enlace a `README.es.md`
+  (mismo contenido, en español). Descripción del `package.json` de AX-Deploy (la que muestra npm) también en inglés.
+  `docs/SPEC.md` y `docs/decisiones.md` siguen en español (los README lo indican).

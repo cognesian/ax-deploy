@@ -1,25 +1,27 @@
 # AX-Deploy
 
-CLI open source que convierte tus herramientas en un servidor MCP que los agentes (Claude Code, Codex, Cursor…)
-encuentran, usan y pagan.
+**English** · [Español](README.es.md)
 
-> Versión 0.2.0 (diciembre de 2026). La especificación está en [docs/SPEC.md](docs/SPEC.md).
+Open source CLI that turns your tools into an MCP server that agents (Claude Code, Codex, Cursor…) find, use and
+pay for.
 
-Necesita Node 22.12 o posterior.
+> Version 0.2.0 (December 2026). The specification (in Spanish) is in [docs/SPEC.md](docs/SPEC.md).
 
-## Uso
+Requires Node 22.12 or later.
+
+## Usage
 
 ```bash
-npx ax-deploy init      # asistente: crea ax.config.json y una plantilla ax.tools.ts
-npx ax-deploy build     # genera el servidor MCP y su documentación en ./ax-dist
-npx ax-deploy test      # arranca el servidor y prueba cada herramienta, el cobro y el recibo
-npx ax-deploy publish   # ensayo: comprueba todo y muestra qué se publicaría (no publica nada)
+npx ax-deploy init      # wizard: creates ax.config.json and an ax.tools.ts template
+npx ax-deploy build     # generates the MCP server and its documentation in ./ax-dist
+npx ax-deploy test      # starts the server and tests each tool, the payment flow and the receipt
+npx ax-deploy publish   # dry run: checks everything and shows what would be published (publishes nothing)
 ```
 
-## Herramientas de pago
+## Paid tools
 
-En `ax.config.json`, `billing` lleva los datos públicos de Polar y el **precio** (el mismo que tiene tu producto en
-Polar; en la v1, solo pago único):
+In `ax.config.json`, `billing` holds the public Polar data and the **price** (the same price your product has in
+Polar; in v1, one-time payment only):
 
 ```json
 "billing": {
@@ -30,36 +32,36 @@ Polar; en la v1, solo pago único):
 }
 ```
 
-AX-Deploy añade solo, a la descripción de cada herramienta de pago (y a SKILL.md, llms.txt, README y la respuesta
-`PAYMENT_REQUIRED`), el precio, que se cobra con Polar y que **llamarla sin licencia es gratis y seguro**: solo
-devuelve `PAYMENT_REQUIRED` con el enlace de compra, y la herramienta nunca cobra por sí misma. Así el agente no
-tiene que pedir permiso al usuario solo para ver el precio.
+AX-Deploy automatically adds to the description of each paid tool (and to SKILL.md, llms.txt, README and the
+`PAYMENT_REQUIRED` response) the price, the fact that payment goes through Polar, and that **calling it without a
+license is free and safe**: it only returns `PAYMENT_REQUIRED` with the checkout link, and the tool never charges
+anything by itself. This way the agent does not need to ask the user for permission just to see the price.
 
-Opcionalmente, cada herramienta puede declarar las anotaciones MCP (`annotations: { readOnlyHint: true }` si solo
-consulta, `openWorldHint` si habla con Internet…). Son pistas para el cliente; AX-Deploy no las adivina.
+Optionally, each tool can declare MCP annotations (`annotations: { readOnlyHint: true }` if it only reads,
+`openWorldHint` if it talks to the Internet…). They are hints for the client; AX-Deploy does not guess them.
 
-## Publicar
+## Publishing
 
-`publish` solo publica en npm y en el Official MCP Registry con `--confirm` o si respondes «sí» en la terminal, y
-nunca si alguna comprobación falla. Antes necesitas `npm login` y `mcp-publisher login github`.
+`publish` only publishes to npm and the Official MCP Registry with `--confirm` or if you answer "yes" in the
+terminal, and never if any check fails. You need `npm login` and `mcp-publisher login github` first.
 
-## Demostración
+## Demo
 
-[`examples/rgpd-asset-check`](examples/rgpd-asset-check) es una herramienta real empaquetada con AX-Deploy: comprueba
-qué dominios de terceros reciben la IP de los visitantes de una web (RGPD). Está publicada en npm como
-`rgpd-asset-check` y en el Official MCP Registry como `io.github.cognesian/rgpd-asset-check`. **Es una demo con
-pagos de prueba**: la herramienta de pago (9 USD, pago único) cobra en el sandbox de Polar, sin dinero real.
+[`examples/rgpd-asset-check`](examples/rgpd-asset-check) is a real tool packaged with AX-Deploy: it checks which
+third-party domains receive the IP address of a website's visitors (GDPR). It is published on npm as
+`rgpd-asset-check` and in the Official MCP Registry as `io.github.cognesian/rgpd-asset-check`. **It is a demo with
+test payments**: the paid tool (9 USD, one-time payment) charges in the Polar sandbox, with no real money.
 
-Para probarla en Claude Code:
+To try it in Claude Code:
 
 ```bash
 claude mcp add --transport stdio rgpd-asset-check -- npx -y rgpd-asset-check
 ```
 
-Después **abre una sesión nueva** de Claude Code: las herramientas de un servidor MCP recién añadido no se cargan en
-una sesión que ya estaba abierta.
+Then **open a new Claude Code session**: the tools of a newly added MCP server are not loaded into a session that
+was already open.
 
-## Desarrollo
+## Development
 
 ```bash
 npm install
@@ -67,4 +69,4 @@ npm run typecheck
 npm test
 ```
 
-Licencia: [Apache-2.0](LICENSE).
+License: [Apache-2.0](LICENSE).

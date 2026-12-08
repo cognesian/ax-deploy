@@ -1,74 +1,77 @@
 # rgpd-asset-check
 
-> **Demo con pagos de prueba.** El cobro de `full_report` usa el **sandbox de Polar** (entorno de pruebas): no se
-> cobra dinero real y solo sirven licencias de prueba. Publicada en npm como `rgpd-asset-check` y en el Official MCP
-> Registry como `io.github.cognesian/rgpd-asset-check`.
+**English** · [Español](README.es.md)
 
-Herramienta de demostración de AX-Deploy (SPEC §8), nacida de la regla `RULE_ZERO_EXTERNAL_ASSET_PING`: una web no
-debería hacer que el navegador del visitante contacte con terceros (y les entregue su IP) sin necesidad.
+> **Demo with test payments.** Payment for `full_report` uses the **Polar sandbox** (test environment): no real
+> money is charged and only test licenses work. Published on npm as `rgpd-asset-check` and in the Official MCP
+> Registry as `io.github.cognesian/rgpd-asset-check`.
 
-| Herramienta | Nivel | Qué devuelve |
+AX-Deploy demo tool (SPEC §8), born from the rule `RULE_ZERO_EXTERNAL_ASSET_PING`: a website should not make the
+visitor's browser contact third parties (and hand them the visitor's IP address) without need.
+
+| Tool | Tier | What it returns |
 |---|---|---|
-| `quick_scan` | gratis | Dominios externos que reciben la IP del visitante al cargar la página (o en ciertas condiciones) y los que aparecen pero no se pueden confirmar. |
-| `full_report` | pago: 9 USD, pago único (Polar, sandbox) | Lo anterior + proveedor, tipo de recurso, riesgo orientativo (alto/medio/bajo o «sin clasificar») y cómo alojarlo en local o corregirlo. |
+| `quick_scan` | free | External domains that receive the visitor's IP when the page loads (or under certain conditions) and those that appear but cannot be confirmed. |
+| `full_report` | paid: 9 USD, one-time payment (Polar, sandbox) | The above + provider, resource type, indicative risk (high/medium/low or "unclassified") and how to host it locally or fix it. |
 
-## Instalar en Claude Code
+## Install in Claude Code
 
 ```bash
 claude mcp add --transport stdio rgpd-asset-check -- npx -y rgpd-asset-check
 ```
 
-Después **abre una sesión nueva** de Claude Code: las herramientas de un servidor MCP recién añadido no se cargan en
-una sesión que ya estaba abierta.
+Then **open a new Claude Code session**: the tools of a newly added MCP server are not loaded into a session that
+was already open.
 
-Llamar a `full_report` sin licencia es gratis y seguro: devuelve `PAYMENT_REQUIRED` con el precio y el enlace de
-compra de Polar; la herramienta nunca cobra por sí misma. Las dos herramientas se declaran de solo lectura
-(`readOnlyHint`) y con acceso a Internet (`openWorldHint`).
+Calling `full_report` without a license is free and safe: it returns `PAYMENT_REQUIRED` with the price and the Polar
+checkout link; the tool never charges anything by itself. Both tools are declared read-only (`readOnlyHint`) and
+with Internet access (`openWorldHint`).
 
-## Cómo funciona
+## How it works
 
-1. **Descarga** (`src/fetch-page.ts`, `src/net-guard.ts`): solo `http`/`https`; 15 s como máximo en total; 5 MiB
-   como máximo (también tras descomprimir); hasta 5 redirecciones, comprobando cada una. Nunca se conecta a la propia
-   máquina, la red local, redes privadas ni direcciones especiales (127.x, 10.x, 172.16–31.x, 192.168.x, 169.254.x,
-   100.64.x, `::1`, `fc00::/7`, `fe80::/10`…), tampoco si un nombre de dominio «público» resuelve a una de ellas: la
-   comprobación se hace sobre la IP real y la conexión usa esa misma IP.
-2. **Análisis** (`src/extract.ts`): solo el HTML. No se ejecuta JavaScript ni se descarga el CSS externo. Cada
-   recurso se marca como:
-   - `page_load`: el navegador lo pide al cargar la página (scripts, hojas de estilo, imágenes, iframes, `preconnect`…);
-   - `conditional`: solo en ciertas condiciones (carga diferida, una de varias imágenes, dentro de `<noscript>`…);
-   - `unconfirmed`: aparece pero no se puede confirmar (citado dentro de un script, `dns-prefetch`, scripts
-     bloqueados por la herramienta de cookies, `<template>`…). Se dice, no se cuenta como fuga.
+1. **Download** (`src/fetch-page.ts`, `src/net-guard.ts`): `http`/`https` only; 15 s maximum in total; 5 MiB
+   maximum (also after decompression); up to 5 redirects, each one checked. It never connects to the machine
+   itself, the local network, private networks or special-purpose addresses (127.x, 10.x, 172.16–31.x, 192.168.x,
+   169.254.x, 100.64.x, `::1`, `fc00::/7`, `fe80::/10`…), not even if a "public" domain name resolves to one of
+   them: the check is done on the real IP address and the connection uses that same address.
+2. **Analysis** (`src/extract.ts`): the HTML only. No JavaScript is executed and external CSS is not downloaded.
+   Each resource is marked as:
+   - `page_load`: the browser requests it when the page loads (scripts, stylesheets, images, iframes,
+     `preconnect`…);
+   - `conditional`: only under certain conditions (lazy loading, one of several images, inside `<noscript>`…);
+   - `unconfirmed`: it appears but cannot be confirmed (mentioned inside a script, `dns-prefetch`, scripts blocked
+     by the cookie tool, `<template>`…). It is reported, not counted as a leak.
 
-   Los scripts retrasados por WP Rocket («Delay JavaScript execution»: `type="text/rocketlazyloadscript"` y
-   `data-rocket-src`) se ejecutan en la primera interacción del visitante: salen como `conditional`.
-3. **Google Tag Manager** (`src/gtm.ts`, desde la v0.2): si el HTML carga un contenedor de GTM, se descarga
-   `https://www.googletagmanager.com/gtm.js?id=GTM-…` con las mismas protecciones que la página (URL construida a
-   partir del ID, nunca tomada de la página) y se lee su bloque de datos como JSON, **sin ejecutarlo**. De ahí salen
-   los servicios configurados (Google Analytics 4, Universal Analytics, Google Ads, Floodlight, etiquetas HTML e
-   imagen personalizadas, plantillas personalizadas), con sus IDs y los dominios a los que envían datos. Como no se
-   evalúan activadores ni consentimiento, esos dominios salen como `conditional` (si el contenedor se carga seguro) o
-   `unconfirmed` (si no se puede confirmar qué contenedor carga). Las etiquetas en pausa y los tipos no reconocidos se
-   listan, pero no aportan dominios. Si el archivo no tiene el formato esperado, sale como `unreadable` y no se
-   deduce nada (el formato no está documentado por Google: ver `docs/decisiones.md`).
-4. **Clasificación** (`src/catalog.ts`): catálogo fijo de proveedores conocidos. Un dominio que no está en el
-   catálogo sale como «sin clasificar» (riesgo `unknown`); no se adivina. Si cambias el catálogo, sube
-   `rulesetVersion` en `ax.config.json` (va en cada `audit_receipt`).
+   Scripts delayed by WP Rocket ("Delay JavaScript execution": `type="text/rocketlazyloadscript"` and
+   `data-rocket-src`) run on the visitor's first interaction: they are reported as `conditional`.
+3. **Google Tag Manager** (`src/gtm.ts`, since v0.2): if the HTML loads a GTM container,
+   `https://www.googletagmanager.com/gtm.js?id=GTM-…` is downloaded with the same protections as the page (URL
+   built from the ID, never taken from the page) and its data block is read as JSON, **without executing it**. From
+   it come the configured services (Google Analytics 4, Universal Analytics, Google Ads, Floodlight, custom HTML and
+   image tags, custom templates), with their IDs and the domains they send data to. Since triggers and consent are
+   not evaluated, those domains are reported as `conditional` (if the container is certainly loaded) or
+   `unconfirmed` (if it cannot be confirmed which container loads). Paused tags and unrecognized types are listed,
+   but contribute no domains. If the file does not have the expected format, it is reported as `unreadable` and
+   nothing is inferred (the format is not documented by Google: see `docs/decisiones.md`, in Spanish).
+4. **Classification** (`src/catalog.ts`): fixed catalog of known providers. A domain that is not in the catalog is
+   reported as "unclassified" (risk `unknown`); nothing is guessed. If you change the catalog, bump
+   `rulesetVersion` in `ax.config.json` (it goes into every `audit_receipt`).
 
-Límite conocido: lo que añaden otros scripts al ejecutarse o el CSS externo no se ve. La respuesta lo indica
-siempre en `scope`.
+Known limit: what other scripts add when they run, and external CSS, are not seen. The response always says so in
+`scope`.
 
-## Probarlo
+## Try it
 
-Desde la raíz del repositorio:
+From the repository root:
 
 ```bash
 npm test
 ```
 
-Con AX-Deploy compilado (`npm run build`), desde esta carpeta (descarga https://example.com):
+With AX-Deploy compiled (`npm run build`), from this folder (downloads https://example.com):
 
 ```bash
 node ../../dist/cli/index.js test
 ```
 
-Cobro: Polar **sandbox** (datos públicos en `ax.config.json`; ningún token).
+Payments: Polar **sandbox** (public data in `ax.config.json`; no token).
