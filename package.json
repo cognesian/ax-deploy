@@ -1,6 +1,6 @@
 {
   "name": "ax-deploy",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Turn your tools into an MCP server that agents find, use and pay for.",
   "license": "Apache-2.0",
   "author": "Cognesian",

@@ -4,10 +4,11 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { serveStdio, type StdioServerHandle } from '@modelcontextprotocol/server/stdio'
 import type { BillingAdapter } from '../billing/interface.js'
 import { PolarAdapter, type PolarBilling } from '../billing/polar.js'
-import { paidToolNotice, type Price } from '../billing/price.js'
+import type { Price } from '../billing/price.js'
 import { assertToolList } from '../core/define-tool.js'
 import { createReceipt } from '../core/receipt.js'
 import { LICENSE_ENV_VAR, readLicenseKey, type AuditReceipt, type ToolDefinition } from '../core/types.js'
+import { agentToolDescription } from './tool-description.js'
 
 /** Datos del servidor que van en cada respuesta y en el saludo MCP. */
 export interface ServerMeta {
@@ -113,12 +114,10 @@ export function createMcpServer(
         ...(opts.now ? { now: opts.now() } : {}),
       })
 
-    // Herramientas de pago: AX-Deploy añade el precio, la pasarela y que llamarlas sin licencia no cobra nada,
-    // para que el agente no tenga que pedir permiso al usuario solo para ver el PAYMENT_REQUIRED.
-    const description =
-      tool.tier === 'paid' && billing
-        ? `${tool.description}\n\n${paidToolNotice(billing.adapter.offer)}`
-        : tool.description
+    // Lo que ve el agente: la descripción del constructor, los problemas que resuelve (§12.5) y, en las de pago,
+    // el precio, la pasarela y que llamarlas sin licencia no cobra nada, para que el agente no tenga que pedir
+    // permiso al usuario solo para ver el PAYMENT_REQUIRED.
+    const description = agentToolDescription(tool, billing?.adapter.offer)
     server.registerTool(
       tool.name,
       {

@@ -39,7 +39,7 @@ describe('rgpd-asset-check · build', () => {
 
   it('dice claramente que es una demo con pagos de prueba (Polar sandbox)', () => {
     const desc = JSON.parse(read('server.json')).description as string
-    expect(desc).toMatch(/^DEMO \(test payments only\)/)
+    expect(desc).toBe("GDPR check of which third-party domains get your website visitors' IP (demo, test payments only).")
     expect(JSON.parse(read('package.json')).description).toBe(desc)
     expect(read('README.md')).toMatch(/> \*\*DEMO WITH TEST PAYMENTS: paid tools use the Polar sandbox/)
     expect(read('llms.txt')).toMatch(/DEMO WITH TEST PAYMENTS/)

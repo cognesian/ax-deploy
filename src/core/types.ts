@@ -74,7 +74,8 @@ export interface ToolSpec<I extends ToolInputSchema = ToolInputSchema, O = unkno
   /**
    * Problemas que resuelve, escritos como los diría o buscaría quien la necesita (pregunta o síntoma), p. ej.
    * «Does my website leak its visitors' IP addresses to third parties?». Opcional, 1–10 frases de una línea
-   * (máx. 200 caracteres). `build` ordena README, SKILL.md, llms.txt y llms-full.txt por estos problemas (§12.5).
+   * (máx. 200 caracteres). `build` ordena README, SKILL.md, llms.txt y llms-full.txt por estos problemas (§12.5) y
+   * el servidor MCP los añade a la descripción que ve el agente en `tools/list`.
    */
   problems?: readonly string[]
 }

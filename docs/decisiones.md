@@ -815,3 +815,41 @@ Formato: fecha · decisión · fuente consultada (URL).
   - La descripción MCP de cada herramienta (lo que ve el agente en `tools/list`) **no cambia** en este paso.
 - 2026-12-11 · Demo `rgpd-asset-check`: 5 problemas para `quick_scan` (uno en español) y 3 para `full_report`. En la
   `description` de su SKILL.md caben 7 de los 8. La plantilla de `init` incluye un ejemplo de `problems`.
+
+### Paso 3.7a · Preparar la prueba final, sin publicar (§13)
+
+- 2026-12-11 · **Visto bueno de Armando al paso 3.6** (commit `5547f90`): aprueba el campo `problems` y mantener
+  `llms-full.txt`.
+- 2026-12-11 · **`description` de una herramienta MCP, verificada** en el esquema oficial de la revisión vigente
+  (`LATEST_PROTOCOL_VERSION = "2026-07-28"`): «A human-readable description of the tool. This can be used by clients
+  to improve the LLM's understanding of available tools. It can be thought of like a "hint" to the model.» Es
+  opcional y de tipo texto, **sin longitud máxima ni formato** (no menciona Markdown) · https://raw.githubusercontent.com/modelcontextprotocol/modelcontextprotocol/main/schema/2026-07-28/schema.ts ·
+  https://modelcontextprotocol.io/specification/latest/server/tools
+- 2026-12-11 · **Límite real de los clientes:** Claude Code corta la descripción de una herramienta que carga al
+  empezar a los **4.096 caracteres** (16.384 si la carga por búsqueda de herramientas; ajustable con
+  `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH`); el agente solo ve lo anterior al corte. Con la búsqueda de herramientas
+  (activa por defecto) al empezar solo se cargan los nombres · https://code.claude.com/docs/en/mcp.md (sin fecha).
+- 2026-12-11 · **`problems` en la descripción que ve el agente** (`tools/list`), nuevo `src/generate/tool-description.ts`:
+  descripción del constructor → «Problems it solves:» con un problema por línea (`- …`, texto plano: la
+  especificación no dice que se interprete Markdown) → aviso de pago, si lo hay. Tope propio de 4.096 caracteres (el
+  de Claude Code); con los límites de `defineTool()` (1.024 + 10 × 200) nunca se alcanza, pero si no cupiera un
+  problema se omite entero, nunca a medias, y el aviso de pago se mantiene siempre. Sin `problems`, la descripción no
+  cambia.
+- 2026-12-11 · **Descripción de la demo, una frase** (HOL pide una; el registro oficial, máx. 100 caracteres):
+  «GDPR check of which third-party domains get your website visitors' IP (demo, test payments only).» (97
+  caracteres). Mantiene la marca de demo hasta el lanzamiento oficial (`docs/PENDIENTE-LANZAMIENTO.md`).
+- 2026-12-11 · **AX-Deploy pasa a 0.3.0** en `package.json` (sin publicar; en npm sigue la 0.2.0).
+- 2026-12-11 · **Repositorio propio `rgpd-asset-check`** en `~/Developer/Proyectos/cognesian/rgpd-asset-check` (git
+  local, rama `main`, sin remoto), hecho como lo haría un constructor (`init` recomienda `npm install --save-dev
+  ax-deploy zod`): `ax-deploy ^0.3.0` y `zod` como dependencias de desarrollo (todo va empaquetado en `server.js`),
+  `package.json` `private` (no se puede publicar por error: el paquete npm es el que genera `build` en `ax-dist/`),
+  `glama.json` en la raíz, LICENSE Apache-2.0, README con «MCP server» (HOL) y los tests de análisis, descarga y
+  Tag Manager, más uno nuevo que ejecuta el CLI instalado (`ax-deploy build`) y lee `tools/list` del `server.js`
+  generado. `ax.config.json`: versión 0.3.0 y `repository` `https://github.com/cognesian/rgpd-asset-check`.
+  - Como `ax-deploy@0.3.0` aún no está en npm, se instaló desde `npm pack` con `npm install --no-save <tgz>`: no
+    cambia `package.json` y **no hay `package-lock.json` todavía**; se genera en el paso 3.7b con la versión ya
+    publicada, que es además la prueba de que el paquete publicado funciona.
+  - `doctor` sobre el repo nuevo: sin avisos de repositorio compartido; faltan el repositorio público en GitHub y la
+    sesión de npm; avisos: mcp-publisher 1.8.21 frente a 1.8.25. No mostró ningún secreto.
+- 2026-12-11 · **Pendiente de decisión de Armando:** qué hacer con `examples/rgpd-asset-check` (no se ha borrado ni
+  movido nada).

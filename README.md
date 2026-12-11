@@ -40,8 +40,9 @@ defineTool({
 `build` organizes README.md, SKILL.md and llms.txt around them (problem → tool, then install with real `npx`
 examples for Claude Code and other MCP clients, then each tool) and also generates `llms-full.txt`: all the
 documentation in one file for agents, with the JSON input schema of each tool and the exact response formats. The
-problems also go into the SKILL.md description, which is what agents read to choose a skill. Without `problems`,
-the first sentence of the description is used.
+problems also go into the SKILL.md description, which is what agents read to choose a skill, and into each tool's
+description in the MCP server (`tools/list`), one per line under "Problems it solves:". Without `problems`, the
+first sentence of the description is used.
 
 ## Paid tools
 

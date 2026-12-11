@@ -40,7 +40,8 @@ defineTool({
 ejemplos reales de `npx` para Claude Code y otros clientes MCP, y después cada herramienta) y genera además
 `llms-full.txt`: toda la documentación en un archivo para agentes, con el esquema JSON de entrada de cada
 herramienta y el formato exacto de las respuestas. Los problemas van también en la descripción de SKILL.md, que es lo
-que leen los agentes para elegir una skill. Sin `problems`, se usa la primera frase de la descripción.
+que leen los agentes para elegir una skill, y en la descripción de cada herramienta en el servidor MCP (`tools/list`),
+uno por línea bajo «Problems it solves:». Sin `problems`, se usa la primera frase de la descripción.
 
 ## Herramientas de pago
 

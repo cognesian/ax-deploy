@@ -42,8 +42,11 @@ async function exercise(client: AnyClient): Promise<void> {
   // Anotaciones MCP declaradas por el constructor; sin declarar, no se inventan.
   expect(tools[0]?.annotations).toEqual({ readOnlyHint: true, openWorldHint: false })
   expect(tools[1]?.annotations).toBeUndefined()
-  // La descripción de la herramienta de pago lleva el precio y que llamarla sin licencia no cobra nada.
-  expect(tools[0]?.description).toBe('Devuelve el dominio de una URL.')
+  // La descripción lleva los problemas que resuelve (texto plano, uno por línea) y la de pago, el precio y que
+  // llamarla sin licencia no cobra nada.
+  expect(tools[0]?.description).toBe(
+    'Devuelve el dominio de una URL.\n\nProblems it solves:\n- ¿De qué dominio es esta URL?\n- Which domain does this link point to?',
+  )
   expect(tools[1]?.description).toMatch(/^Informe completo\.\n\nPaid tool: 4\.50 EUR, one-time payment, through Polar/)
   expect(tools[1]?.description).toContain('Calling it without a license is free and safe')
 
