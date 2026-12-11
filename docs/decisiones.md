@@ -633,3 +633,70 @@ Formato: fecha · decisión · fuente consultada (URL).
   `altas/glama.md` con requisitos locales OK; `doctor` sigue marcando «falta glama.json» hasta que se copie a la raíz
   de `cognesian/ax-deploy` y se suba (no se ha hecho: es público). Ojo: Glama listará el repositorio entero
   `cognesian/ax-deploy`, cuyo README raíz es el de AX-Deploy, no el de la demo.
+
+### Paso 3.4 · Kit de altas asistidas (§12.4)
+
+- 2026-12-11 · **Visto bueno de Armando al paso 3.3** (commit `dfbd5ad`) y a sus decisiones: `maintainers` `armapi` es
+  su cuenta personal de GitHub; `build` solo escribe en su carpeta de salida (`ax-dist/`); el resumen de `doctor` dice
+  «listo» solo cuando no queda nada por hacer.
+- 2026-12-11 · **Decisión de Armando: un repositorio público por herramienta**, igual que se pedirá a los
+  constructores: `cognesian/rgpd-asset-check` y, más adelante, `cognesian/hormigon-calc`. Se hará en el paso 3.7
+  (añadido a la SPEC §13), no ahora. Motivo: los directorios listan el repositorio entero; con la demo en
+  `examples/` de `cognesian/ax-deploy`, Glama, HOL, mcp.so y GitHub mostrarían el README, la licencia y el código de
+  AX-Deploy, y el escaneo de HOL puntuaría todo el repositorio.
+- 2026-12-11 · **Aviso de repositorio compartido** (pedido por Armando): `doctor` (Glama, AllMCPs, HOL, GitHub MCP
+  Registry y mcp.so) y los cuatro kits de `build` comprueban si el proyecto está en una subcarpeta de su repositorio
+  git (la carpeta con `.git` que lo contiene, sin ejecutar git ni abrir `.git/config`). Si lo está: aviso «repositorio
+  solo de la herramienta». Fuera de un repositorio git no se comprueba. Límite: se mira la copia local; no se
+  comprueba que sea el mismo repositorio que `repository` (haría falta leer `.git/config`, que puede llevar un token).
+- 2026-12-11 · **HOL Plugins, formato verificado** en las fuentes oficiales del repositorio
+  `hashgraph-online/awesome-ai-plugins` (rama `main`): `CONTRIBUTING.md`, `scripts/validate-contribution.py`,
+  `scripts/check-alphabetical.py` y `.github/workflows/validate-contribution.yml`:
+  - Línea: `- [Nombre](https://github.com/<dueño>/<repo>) - Descripción (max 1 sentence).` El CI la valida con
+    `README_ENTRY_RE`: la URL tiene que ser la **raíz** de un repositorio de GitHub (no admite carpetas).
+  - Servidores MCP: la descripción empieza por `MCP server: ` y la línea va en su **categoría temática** dentro de
+    `## Community Plugins` (`### Tools & Integrations` o `### Development & Workflow`), no en una sección propia.
+    Coincide con `docs/destinos.md`; lo nuevo es dónde va.
+  - Orden alfabético por el nombre, sin distinguir mayúsculas (`check-alphabetical.py`, comparación de textos en
+    minúsculas).
+  - El CI exige que el repositorio sea público y muestre una «superficie» de extensión: un manifiesto conocido
+    (`.mcp.json`, `mcp.json`, `.claude-plugin/plugin.json`…), un `SKILL.md` fuera de `docs/` y `examples/`, o un
+    `README.md` en la raíz que mencione, entre otras, «MCP server» o «Model Context Protocol»
+    (`INSTALL_EVIDENCE_RE`). Después HOL clona y escanea el repositorio y exige nota ≥ 75; luego revisión humana.
+  - Texto del PR que piden: descripción clara, enlace al repositorio, sección y una verificación breve de que
+    funciona. Tras la fusión, la ficha se reclama en `https://hol.org/guard/plugins?claim=<dueño>%2F<repo>` (gratis).
+  - https://hol.org (alta por su web y enlace para reclamar) responde 403 de Cloudflare a peticiones automáticas: no
+    se pudo releer hoy. El kit usa el camino verificado: editar el README en GitHub y abrir el PR.
+  · https://github.com/hashgraph-online/awesome-ai-plugins/blob/main/CONTRIBUTING.md ·
+  https://github.com/hashgraph-online/awesome-ai-plugins/blob/main/scripts/validate-contribution.py ·
+  https://github.com/hashgraph-online/awesome-ai-plugins/blob/main/scripts/check-alphabetical.py
+- 2026-12-11 · **GitHub MCP Registry, verificado:** sigue curado a mano. Respuesta aceptada de GitHub (2026-05-19):
+  «onboarding a new server is still a manual curation process today»; una vez dentro, las versiones nuevas se
+  sincronizan desde el registro oficial. Antes hay que estar publicado en el Official MCP Registry (comentario de
+  GitHub del 2025-11-10). El único canal visible es comentar en la discusión #1257 (GitHub respondió allí el
+  2026-06-30 a una de esas peticiones); **partnerships@github.com no aparece** y se deja como no confirmado. Ningún
+  comentario de GitHub dice qué datos pedir: el texto del kit usa los de la nota de la comunidad al inicio del hilo
+  (nombre en el registro, versión activa y última, paquete y transporte, autenticación, repositorio, licencia,
+  descripción y un `curl` al registro para comprobarlo), que coinciden con la SPEC §12.4. El texto va en inglés.
+  https://github.com/mcp no explica cómo darse de alta · https://github.com/github/github-mcp-server/discussions/1257
+- 2026-12-11 · **mcp.so, formulario verificado** en el HTML y el JavaScript de https://mcp.so/submit: tipo «MCP
+  Server» (`/submit?type=server`) con «Repository URL» (obligatorio, `https://github.com/owner/repository`) y «Name»
+  (opcional, 2–120 caracteres); al enviar, sin sesión, redirige a iniciar sesión. **Cambio frente a
+  `docs/destinos.md`:** la página solo muestra el alta de pago («Paid submission», 69 USD, publicación inmediata) y
+  el formulario no tiene ningún control para elegir la gratuita, aunque la descripción de la página sigue diciendo
+  «Choose free review or publish immediately with Premium». No se pudo ver con sesión iniciada. El kit lo dice y deja
+  claro que pagar es decisión del constructor; `doctor` deja de decir «gratis con revisión». No cambia la SPEC: el
+  §12.4 solo pide los datos del formulario y el enlace.
+- 2026-12-11 · **Qué genera `build`** en `ax-dist/altas/` (fuera del paquete npm, como `glama.md`):
+  `hol-plugins.md` (requisitos, la línea exacta, sección, orden, texto del PR, pasos por la web de GitHub o con
+  `gh`, y el enlace para reclamar la ficha), `github-mcp-registry.md` (requisitos, texto de la petición y dónde
+  publicarlo) y `mcp-so.md` (requisitos, datos del formulario y aviso del pago). Comprobaciones sin red: URL de la
+  raíz del repositorio, repositorio solo de la herramienta, licencia (GitHub), nombre sin `]` (HOL) o de 2–120
+  caracteres (mcp.so), descripción de una frase y README.md de la raíz con «MCP server» (HOL; el README no es un
+  secreto y se lee para buscar esas palabras). Ninguna hace fallar el build; la terminal resume cada kit.
+- 2026-12-11 · **`doctor`:** añade a HOL «README.md con «MCP server»» (✖ si falta) y «descripción de una frase» (⚠);
+  sus pasos manuales apuntan a los archivos del kit; GitHub MCP Registry apunta a la discusión #1257.
+- 2026-12-11 · Sobre `examples/rgpd-asset-check`: `build` genera los cuatro kits; todos avisan de que la demo está
+  en `examples/rgpd-asset-check` dentro de `cognesian/ax-deploy`, y HOL además de que la descripción tiene dos frases
+  («DEMO (test payments only). GDPR check: …»). Conviene acortarla al pasar la demo a su propio repositorio
+  (paso 3.7). `doctor` muestra los mismos avisos y ningún secreto.

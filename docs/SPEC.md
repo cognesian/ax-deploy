@@ -261,7 +261,9 @@ AX-Deploy no envía nada de esto:
 - **3.4 Kit de altas asistidas** (§12.4).
 - **3.5 AllMCPs** (§12.3).
 - **3.6 Documentación por intención y `llms-full.txt`** (§12.5).
-- **3.7 Prueba final v0.3:** sobre `examples/rgpd-asset-check`, `doctor` dice qué falta sin mostrar ningún secreto;
+- **3.7 Prueba final v0.3:** antes de nada, cada herramienta pasa a su propio repositorio público, igual que pediremos
+  a los constructores (decisión de Armando del 2026-12-11): `cognesian/rgpd-asset-check` y, más adelante,
+  `cognesian/hormigon-calc`. Sobre ese repositorio de `rgpd-asset-check`, `doctor` dice qué falta sin mostrar ningún secreto;
   `build` genera `glama.json`, el kit y `llms-full.txt`; alta en AllMCPs tras el «sí» de Armando; Armando hace a mano
   las altas de Glama, HOL Plugins, GitHub MCP Registry y mcp.so con el kit. Publicación de la versión nueva en npm y
   en el Official MCP Registry, pieza por pieza con su confirmación.

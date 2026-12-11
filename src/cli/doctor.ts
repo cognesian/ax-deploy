@@ -2,7 +2,8 @@
 // y le dice qué le falta y cómo conseguirlo.
 //
 // Reglas de seguridad (§12.1 y §3.4):
-// - No escribe ni cambia nada: solo lee ax.config.json y glama.json, mira si existen LICENSE y README y ejecuta los
+// - No escribe ni cambia nada: solo lee ax.config.json, glama.json y el README.md de la raíz (HOL busca
+//   en él «MCP server»), mira si existe LICENSE y ejecuta los
 //   comandos de estado de cada herramienta (`npm whoami`, `mcp-publisher --version`, `gh auth status`), que no
 //   muestran claves. De esas salidas solo se toma el nombre de usuario o la versión; nunca se imprimen enteras.
 // - Nunca lee secretos: de la sesión de mcp-publisher solo mira si el archivo existe y cuándo se escribió (`stat`),
@@ -12,7 +13,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { loadConfig, type AxConfig } from '../core/config.js'
-import { findGitRoot, repoFiles } from '../core/repo-files.js'
+import { findGitRoot, projectSubdir, repoFiles } from '../core/repo-files.js'
+import { GITHUB_MCP_DISCUSSION, MCP_SO_SUBMIT, holReadmeCheck, repoScopeCheck, sentenceCount, type KitCheck } from '../generate/altas.js'
 import { GLAMA_JSON_FILE, GLAMA_SCHEMA, glamaJsonProblem } from '../generate/glama.js'
 import { defaultRunner, PUBLISHER_TOKEN_FILE, type Runner } from './publish.js'
 
@@ -124,6 +126,10 @@ interface Facts {
   config: AxConfig
   repo?: { owner: string; name: string; url: string }
   gitRoot?: string
+  /** Subcarpeta del repositorio git en la que está el proyecto (`''` = raíz; undefined = fuera de git). */
+  subdir?: string
+  /** README.md de la raíz y si HOL lo reconoce como servidor MCP. */
+  holReadme: KitCheck
   licenseFile?: string
   readmeFile?: string
   /** glama.json en la raíz del repositorio; `problem` si no cumple el formato de Glama. */
@@ -161,6 +167,7 @@ async function gatherFacts(opts: DoctorOptions): Promise<Facts> {
   const repo = parseRepo(config.repository)
   const nsOwner = config.mcpName.slice('io.github.'.length).split('/')[0] ?? ''
   const { gitRoot, licenseFile, readmeFile } = repoFiles(cwd)
+  const subdir = projectSubdir(cwd)
   // glama.json no es un secreto: se lee para comprobar que tiene "maintainers".
   const glamaPath = join(gitRoot ?? cwd, GLAMA_JSON_FILE)
   let glamaJson: Facts['glamaJson'] = { exists: false }
@@ -261,6 +268,8 @@ async function gatherFacts(opts: DoctorOptions): Promise<Facts> {
     config,
     ...(repo ? { repo } : {}),
     ...(gitRoot ? { gitRoot } : {}),
+    ...(subdir !== undefined ? { subdir } : {}),
+    holReadme: holReadmeCheck(cwd),
     ...(licenseFile ? { licenseFile } : {}),
     ...(readmeFile ? { readmeFile } : {}),
     glamaJson,
@@ -326,6 +335,17 @@ function readmeCheck(f: Facts): DoctorCheck {
   return f.readmeFile
     ? check('README del repositorio', 'ok', `encontrado: ${f.readmeFile}`)
     : check('README del repositorio', 'fail', 'no hay README.md en la raíz del repositorio: escribe uno (qué hace y cómo instalarlo) y súbelo a GitHub')
+}
+
+/**
+ * Los directorios listan el repositorio entero: si la herramienta está en una subcarpeta (p. ej. junto a otras
+ * herramientas), la ficha mostrará el README, la licencia y el código de todo el repositorio. Solo se mira la copia
+ * local (sin abrir .git/config); fuera de un repositorio git no se comprueba.
+ */
+function repoScopeChecks(f: Facts, who: string): DoctorCheck[] {
+  if (f.subdir === undefined) return []
+  const k = repoScopeCheck(f.subdir, who)
+  return [check(k.name, k.ok ? 'ok' : 'warn', k.detail)]
 }
 
 function registryPublishedCheck(f: Facts): DoctorCheck {
@@ -439,7 +459,7 @@ function officialRegistryDestination(f: Facts): DoctorCheck[] {
 }
 
 function glamaDestination(f: Facts): DoctorCheck[] {
-  const c = [repoCheck(f), ...licenseChecks(f), readmeCheck(f)]
+  const c = [repoCheck(f), ...repoScopeChecks(f, 'Glama'), ...licenseChecks(f), readmeCheck(f)]
   const orgRepo = f.githubRepo?.kind === 'found' && f.githubRepo.value.ownerType === 'Organization'
   const where = f.gitRoot ? `la raíz del repositorio (${f.gitRoot})` : 'la raíz del repositorio'
   const kit = `${f.config.outDir}/altas/glama.json`
@@ -467,21 +487,31 @@ function allmcpsDestination(f: Facts): DoctorCheck[] {
       ? check('descripción', 'ok', `${len} caracteres (AllMCPs pide ${ALLMCPS_DESC.min}–${ALLMCPS_DESC.max})`)
       : check('descripción', 'fail', `${len} caracteres; AllMCPs pide ${ALLMCPS_DESC.min}–${ALLMCPS_DESC.max}: alarga "description" en ax.config.json (máximo 100 por el registro)`),
   )
-  c.push(repoCheck(f))
+  c.push(repoCheck(f), ...repoScopeChecks(f, 'AllMCPs'))
   c.push(check('email de contacto', 'manual', 'se te pedirá en el momento del alta; AX-Deploy no lo guarda en ningún archivo'))
   return c
 }
 
 function holDestination(f: Facts): DoctorCheck[] {
-  const c = [repoCheck(f), ...licenseChecks(f)]
+  const kit = `${f.config.outDir}/altas/hol-plugins.md`
+  const n = sentenceCount(f.config.description)
+  const c = [
+    repoCheck(f),
+    ...repoScopeChecks(f, 'HOL'),
+    ...licenseChecks(f),
+    check(f.holReadme.name, f.holReadme.ok ? 'ok' : 'fail', f.holReadme.detail),
+    n > 1
+      ? check('descripción de una frase', 'warn', `"description" tiene ${n} frases y HOL pide una: acórtala en ax.config.json`)
+      : check('descripción de una frase', 'ok', f.config.description),
+  ]
   if (!f.gh.installed) {
-    c.push(check('GitHub CLI (gh)', 'manual', 'no está instalado (opcional): el pull request se puede abrir desde https://hol.org/plugins/submit con tu cuenta de GitHub, o instala gh (brew install gh)'))
+    c.push(check('GitHub CLI (gh)', 'manual', 'no está instalado (opcional): el pull request se abre también desde la web de GitHub con tu cuenta, como explica el kit; o instala gh (brew install gh)'))
   } else if (f.gh.user) {
     c.push(check('GitHub CLI (gh)', 'ok', `sesión iniciada como ${f.gh.user}`))
   } else {
-    c.push(check('GitHub CLI (gh)', 'manual', 'sin sesión (opcional): ejecuta "gh auth login" o abre el pull request desde https://hol.org/plugins/submit'))
+    c.push(check('GitHub CLI (gh)', 'manual', 'sin sesión (opcional): ejecuta "gh auth login" o abre el pull request desde la web de GitHub, como explica el kit'))
   }
-  c.push(check('revisión', 'manual', 'HOL fusiona el pull request si pasa su CI y un escaneo del código con nota ≥ 75, más revisión humana'))
+  c.push(check('pull request', 'manual', `ábrelo tú con la línea y los pasos de ${kit}; HOL lo fusiona si pasa su CI y un escaneo del código con nota ≥ 75, más revisión humana`))
   return c
 }
 
@@ -489,14 +519,16 @@ function githubRegistryDestination(f: Facts): DoctorCheck[] {
   return [
     registryPublishedCheck(f),
     repoCheck(f),
-    check('petición de alta', 'manual', 'es curado a mano: envía la petición en https://github.com/github/github-mcp-server/discussions/1257 (o a partnerships@github.com)'),
+    ...repoScopeChecks(f, 'GitHub MCP Registry'),
+    check('petición de alta', 'manual', `es curado a mano: publica el texto de ${f.config.outDir}/altas/github-mcp-registry.md como comentario en ${GITHUB_MCP_DISCUSSION}`),
   ]
 }
 
 function mcpSoDestination(f: Facts): DoctorCheck[] {
   return [
     repoCheck(f),
-    check('cuenta de mcp.so', 'manual', 'necesitas una cuenta de mcp.so; el alta se hace a mano en https://mcp.so/submit (gratis con revisión)'),
+    ...repoScopeChecks(f, 'mcp.so'),
+    check('cuenta de mcp.so', 'manual', `necesitas una cuenta de mcp.so; el alta se hace a mano en ${MCP_SO_SUBMIT} con los datos de ${f.config.outDir}/altas/mcp-so.md (el 2026-12-11 solo mostraba el alta de pago, 69 USD: pagar es decisión tuya)`),
   ]
 }
 

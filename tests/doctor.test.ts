@@ -18,6 +18,8 @@ interface ProjectOpts {
   readme?: boolean
   /** true: glama.json válido; texto: ese contenido tal cual. */
   glama?: boolean | string
+  /** Texto del README.md (por defecto, uno que se presenta como «MCP server»). */
+  readmeText?: string
 }
 
 const baseConfig = {
@@ -35,7 +37,7 @@ async function project(o: ProjectOpts = {}): Promise<string> {
   mkdirSync(join(dir, '.git'))
   writeFileSync(join(dir, 'ax.config.json'), JSON.stringify(o.config ?? baseConfig))
   if (o.license ?? true) writeFileSync(join(dir, 'LICENSE'), 'MIT License\n')
-  if (o.readme ?? true) writeFileSync(join(dir, 'README.md'), '# mi-servidor\n')
+  if (o.readme ?? true) writeFileSync(join(dir, 'README.md'), o.readmeText ?? '# mi-servidor\n\nMCP server que comprueba qué dominios reciben la IP de los visitantes.\n')
   if (o.glama) {
     const text = typeof o.glama === 'string' ? o.glama : '{"$schema":"https://glama.ai/mcp/schemas/server.json","maintainers":["ana"]}'
     writeFileSync(join(dir, 'glama.json'), text)
@@ -170,7 +172,7 @@ describe('doctor', () => {
     expect(checkOf(r, 'glama', 'archivo LICENSE')?.status).toBe('fail')
     expect(checkOf(r, 'glama', 'README del repositorio')?.status).toBe('fail')
     expect(checkOf(r, 'github-mcp', 'publicado en el Official MCP Registry')).toMatchObject({ status: 'fail', detail: expect.stringMatching(/ax-deploy publish/) })
-    expect(checkOf(r, 'hol', 'GitHub CLI (gh)')).toMatchObject({ status: 'manual', detail: expect.stringMatching(/hol\.org\/plugins\/submit/) })
+    expect(checkOf(r, 'hol', 'GitHub CLI (gh)')).toMatchObject({ status: 'manual', detail: expect.stringMatching(/web de GitHub/) })
     for (const id of ['npm', 'mcp-registry', 'glama', 'allmcps', 'hol', 'github-mcp', 'mcp-so']) expect(byId(r, id).state, id).toBe('missing')
     expect(r.covered.published).toBe(false)
     const text = formatDoctorReport(r)
@@ -296,5 +298,41 @@ describe('doctor', () => {
     expect(compareVersions('1.8.21', '1.8.25')).toBeLessThan(0)
     expect(compareVersions('v1.10.0', '1.9.9')).toBeGreaterThan(0)
     expect(compareVersions('1.7.6', '1.7.6')).toBe(0)
+  })
+})
+
+describe('doctor · repositorio y requisitos de HOL (paso 3.4)', () => {
+  it('herramienta en una subcarpeta del repositorio: aviso en cada directorio que lista el repositorio', async () => {
+    const root = await project({ glama: true })
+    const cwd = join(root, 'tools', 'mi-servidor')
+    mkdirSync(cwd, { recursive: true })
+    writeFileSync(join(cwd, 'ax.config.json'), JSON.stringify(baseConfig))
+    const r = await doctor({ cwd, runner: fakeRunner().runner, fetch: fakeFetch().fetch, now: NOW })
+    for (const id of ['glama', 'allmcps', 'hol', 'github-mcp', 'mcp-so']) {
+      expect(checkOf(r, id, 'repositorio solo de la herramienta'), id).toMatchObject({
+        status: 'warn',
+        detail: expect.stringMatching(/subcarpeta "tools\/mi-servidor".*repositorio entero/),
+      })
+    }
+    expect(checkOf(r, 'npm', 'repositorio solo de la herramienta')).toBeUndefined()
+  })
+
+  it('en la raíz del repositorio: bien', async () => {
+    const r = await doctor({ cwd: await project({ glama: true }), runner: fakeRunner().runner, fetch: fakeFetch().fetch, now: NOW })
+    expect(checkOf(r, 'hol', 'repositorio solo de la herramienta')?.status).toBe('ok')
+  })
+
+  it('HOL: README que no dice «MCP server» falla; descripción de varias frases avisa', async () => {
+    const cwd = await project({
+      glama: true,
+      readmeText: '# mi-servidor\n\nUna herramienta.\n',
+      config: { ...baseConfig, description: 'Comprueba dominios externos. Y dice cómo alojarlos en local.' },
+    })
+    const r = await doctor({ cwd, runner: fakeRunner().runner, fetch: fakeFetch().fetch, now: NOW })
+    expect(checkOf(r, 'hol', 'README.md con «MCP server»')?.status).toBe('fail')
+    expect(checkOf(r, 'hol', 'descripción de una frase')).toMatchObject({ status: 'warn', detail: expect.stringMatching(/2 frases/) })
+    expect(checkOf(r, 'hol', 'pull request')?.detail).toMatch(/ax-dist\/altas\/hol-plugins\.md/)
+    expect(checkOf(r, 'github-mcp', 'petición de alta')?.detail).toMatch(/ax-dist\/altas\/github-mcp-registry\.md.*discussions\/1257/)
+    expect(checkOf(r, 'mcp-so', 'cuenta de mcp.so')?.detail).toMatch(/ax-dist\/altas\/mcp-so\.md/)
   })
 })

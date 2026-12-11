@@ -53,6 +53,14 @@ With `"maintainers": ["<your GitHub username>"]` in `ax.config.json`, `build` wr
 `glama.md`, with the checked requirements and the data for the "Add MCP Server" form at https://glama.ai/mcp/servers.
 You submit it yourself: Glama has no submission API. This folder is not included in the npm package.
 
+### HOL Plugins, GitHub MCP Registry and mcp.so
+
+`build` also writes to `ax-dist/altas/` one guide per directory, which you submit yourself (AX-Deploy sends
+nothing): `hol-plugins.md` (the exact line and steps for the pull request to `hashgraph-online/awesome-ai-plugins`),
+`github-mcp-registry.md` (the onboarding request text and where to post it) and `mcp-so.md` (the form data). Each
+guide lists its requirements checked offline. Directories list your **whole repository**: keep each tool in its own
+public repository (`build` and `doctor` warn if it lives in a subfolder).
+
 ## Demo
 
 [`examples/rgpd-asset-check`](examples/rgpd-asset-check) is a real tool packaged with AX-Deploy: it checks which

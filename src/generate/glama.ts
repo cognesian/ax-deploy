@@ -5,7 +5,8 @@
 // https://glama.ai/mcp/schemas/server.json · https://glama.ai/blog/2025-07-08-what-is-glamajson · https://glama.ai/mcp/faq
 import { relative } from 'node:path'
 import type { AxConfig } from '../core/config.js'
-import { repoFiles } from '../core/repo-files.js'
+import { projectSubdir, repoFiles } from '../core/repo-files.js'
+import { repoScopeCheck } from './altas.js'
 
 export const GLAMA_JSON_FILE = 'glama.json'
 export const GLAMA_SCHEMA = 'https://glama.ai/mcp/schemas/server.json'
@@ -57,10 +58,12 @@ export function glamaChecks(cwd: string, config: AxConfig): GlamaCheck[] {
   const files = repoFiles(cwd)
   const rel = (p: string) => relative(files.gitRoot ?? cwd, p) || p
   const c = (name: string, ok: boolean, detail: string): GlamaCheck => ({ name, ok, detail })
+  const sub = projectSubdir(cwd)
   return [
     config.repository
       ? c('repositorio', true, config.repository)
       : c('repositorio', false, 'añade "repository" a ax.config.json con la URL https://github.com/<usuario>/<repo>: Glama solo admite servidores en GitHub'),
+    ...(sub !== undefined ? [repoScopeCheck(sub, 'Glama')] : []),
     config.license
       ? c('licencia', true, `"${config.license}" en ax.config.json`)
       : c('licencia', false, 'añade "license" a ax.config.json con un identificador SPDX (p. ej. "MIT" o "Apache-2.0"): Glama no despliega servidores sin licencia reconocida'),

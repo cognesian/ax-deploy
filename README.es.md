@@ -53,6 +53,14 @@ Con `"maintainers": ["<tu usuario de GitHub>"]` en `ax.config.json`, `build` dej
 los requisitos comprobados y los datos del formulario «Add MCP Server» de https://glama.ai/mcp/servers. El alta la
 haces tú: Glama no tiene API de alta. Esta carpeta no entra en el paquete npm.
 
+### HOL Plugins, GitHub MCP Registry y mcp.so
+
+`build` deja además en `ax-dist/altas/` una guía por directorio, para que hagas tú el alta (AX-Deploy no envía
+nada): `hol-plugins.md` (la línea exacta y los pasos del pull request a `hashgraph-online/awesome-ai-plugins`),
+`github-mcp-registry.md` (el texto de la petición de alta y dónde publicarlo) y `mcp-so.md` (los datos del
+formulario). Cada guía lista sus requisitos comprobados sin red. Los directorios listan **el repositorio entero**:
+pon cada herramienta en su propio repositorio público (`build` y `doctor` avisan si está en una subcarpeta).
+
 ## Demostración
 
 [`examples/rgpd-asset-check`](examples/rgpd-asset-check) es una herramienta real empaquetada con AX-Deploy: comprueba

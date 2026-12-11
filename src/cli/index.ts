@@ -28,13 +28,17 @@ program
     for (const f of r.files) console.log(`  ${f}`)
     console.log(`Herramientas: ${r.tools.map((t) => `${t.name} (${t.tier})`).join(', ')}`)
     console.log(`Librerías incluidas: ${r.bundled.length} (licencias en THIRD_PARTY_NOTICES.txt)`)
-    const missing = r.glama.checks.filter((c) => !c.ok)
-    console.log(
-      missing.length === 0
-        ? `Glama: requisitos locales OK; datos del alta en ${where}/altas/glama.md (el alta la haces tú)`
-        : `Glama: falta ${missing.map((c) => c.name).join(', ')}; detalles en ${where}/altas/glama.md`,
-    )
-    for (const c of missing) console.log(`  ✖ ${c.name}: ${c.detail}`)
+    console.log(`Kit de altas en ${where}/altas/ (las altas las haces tú; AX-Deploy no envía nada):`)
+    const kits = [{ name: 'Glama', file: 'altas/glama.md', checks: r.glama.checks }, ...r.kits]
+    for (const k of kits) {
+      const missing = k.checks.filter((c) => !c.ok)
+      console.log(
+        missing.length === 0
+          ? `  ${k.name}: requisitos locales OK → ${k.file}`
+          : `  ${k.name}: revisa ${missing.map((c) => c.name).join(', ')} → ${k.file}`,
+      )
+      for (const c of missing) console.log(`    ✖ ${c.name}: ${c.detail}`)
+    }
   })
 
 program

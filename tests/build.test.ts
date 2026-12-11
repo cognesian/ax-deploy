@@ -22,7 +22,10 @@ describe('build', () => {
     expect(r.files).toEqual([
       'README.md',
       'THIRD_PARTY_NOTICES.txt',
+      'altas/github-mcp-registry.md',
       'altas/glama.md',
+      'altas/hol-plugins.md',
+      'altas/mcp-so.md',
       'llms.txt',
       'package.json',
       'server.js',
@@ -101,10 +104,26 @@ describe('build', () => {
     // El proyecto está en una subcarpeta del repositorio de ax-deploy: Glama mira la raíz.
     expect(g).toContain('`tests/fixtures/demo`')
     expect(r.glama.checks.map((c) => [c.name, c.ok])).toEqual([
-      ['repositorio', true], ['licencia', true], ['archivo LICENSE', true], ['README', true], ['maintainers', false],
+      ['repositorio', true], ['repositorio solo de la herramienta', false], ['licencia', true], ['archivo LICENSE', true], ['README', true], ['maintainers', false],
     ])
     // El kit no entra en el paquete npm.
     expect(JSON.parse(read('package.json')).files).not.toContain('altas')
+  })
+
+  it('kit de altas asistidas: HOL, GitHub MCP Registry y mcp.so, fuera del paquete npm', () => {
+    expect(r.kits.map((k) => [k.name, k.file])).toEqual([
+      ['HOL Plugins', 'altas/hol-plugins.md'],
+      ['GitHub MCP Registry', 'altas/github-mcp-registry.md'],
+      ['mcp.so', 'altas/mcp-so.md'],
+    ])
+    expect(read('altas/hol-plugins.md')).toContain('- [AX Demo](https://github.com/cognesian/ax-deploy) - MCP server: Servidor de prueba de ax-deploy.')
+    expect(read('altas/github-mcp-registry.md')).toContain('Registry name: `io.github.cognesian/ax-demo-server`')
+    expect(read('altas/mcp-so.md')).toContain('| Repository URL (obligatorio) | https://github.com/cognesian/ax-deploy |')
+    // El proyecto está en una subcarpeta del repositorio de ax-deploy: los tres kits lo avisan.
+    for (const k of r.kits) {
+      expect(k.checks.find((c) => c.name === 'repositorio solo de la herramienta')?.ok, k.name).toBe(false)
+    }
+    expect(JSON.parse(read('package.json')).files.some((f: string) => f.startsWith('altas'))).toBe(false)
   })
 
   it('no vacía una carpeta de salida con archivos ajenos', async () => {

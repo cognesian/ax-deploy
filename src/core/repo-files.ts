@@ -1,7 +1,7 @@
 // Archivos del repositorio del constructor que piden los directorios (licencia, README): solo se comprueba si
 // existen, sin abrirlos. Lo usan `build` (kit de altas) y `doctor`.
 import { existsSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 
 export const LICENSE_FILES = ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'LICENCE', 'LICENCE.md', 'COPYING', 'COPYING.md']
 export const README_FILES = ['README.md', 'README', 'README.markdown', 'readme.md']
@@ -52,4 +52,22 @@ export function repoFiles(cwd: string): RepoFiles {
     ...(licenseFile ? { licenseFile } : {}),
     ...(readme ? { readmeFile: join(readmeDir, readme) } : {}),
   }
+}
+
+/** Dueño y nombre de un repositorio a partir de su URL `https://github.com/<dueño>/<repo>`, o undefined. */
+export function parseGithubRepo(url: string | undefined): { owner: string; name: string; url: string } | undefined {
+  if (!url) return undefined
+  const m = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/.exec(url)
+  return m?.[1] && m[2] ? { owner: m[1], name: m[2], url: `https://github.com/${m[1]}/${m[2]}` } : undefined
+}
+
+/**
+ * Subcarpeta del repositorio git en la que está el proyecto (p. ej. `examples/demo`), `''` si está en la raíz, o
+ * undefined si no está dentro de un repositorio git. Los directorios listan el repositorio entero: si la herramienta
+ * está en una subcarpeta, su ficha mostrará el README, la licencia y el código de todo el repositorio.
+ */
+export function projectSubdir(cwd: string): string | undefined {
+  const dir = resolve(cwd)
+  const root = findGitRoot(dir)
+  return root === undefined ? undefined : relative(root, dir)
 }

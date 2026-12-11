@@ -5,6 +5,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as esbuild from 'esbuild'
 import { loadConfig, type AxConfig } from '../core/config.js'
+import { assistedKits, type KitCheck } from '../generate/altas.js'
 import type { ToolInfo } from '../generate/describe.js'
 import { ALTAS_DIR, GLAMA_JSON_FILE, glamaKit, type GlamaCheck } from '../generate/glama.js'
 import { llmsTxt } from '../generate/llms-txt.js'
@@ -33,6 +34,8 @@ export interface BuildResult {
   bundled: string[]
   /** Kit de alta en Glama (§12.2): requisitos comprobados sin red y si se generó glama.json. */
   glama: { checks: GlamaCheck[]; json: boolean }
+  /** Kit de altas asistidas (§12.4): una guía por destino en `altas/`, con sus requisitos comprobados sin red. */
+  kits: { id: string; name: string; file: string; checks: KitCheck[] }[]
 }
 
 /** Raíz del paquete ax-deploy (sirve igual desde `src/cli` en desarrollo que desde `dist/cli` instalado). */
@@ -145,7 +148,7 @@ const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`
  * `ax-deploy build`: lee ax.config.json y ax.tools.ts y genera en la carpeta de salida un paquete npm listo para
  * `npx`: servidor MCP por stdio (un único server.js), package.json, server.json, llms.txt, SKILL.md, README.md y
  * THIRD_PARTY_NOTICES.txt con las licencias de las librerías incluidas. Además, fuera del paquete, el kit de altas en
- * `altas/` (por ahora, Glama: glama.json y los datos del formulario).
+ * `altas/`: Glama (glama.json y los datos del formulario), HOL Plugins, GitHub MCP Registry y mcp.so.
  */
 export async function build(opts: BuildOptions): Promise<BuildResult> {
   const cwd = resolve(opts.cwd)
@@ -192,6 +195,7 @@ export async function build(opts: BuildOptions): Promise<BuildResult> {
   const skillFile = join('skills', skillName(config.name), 'SKILL.md')
   // Kit de altas (§12.2 y §12.4): fuera del paquete npm (no está en "files" del package.json generado).
   const glama = glamaKit(cwd, config)
+  const kits = assistedKits(cwd, config)
   const outputs: Record<string, string> = {
     [BUILD_MARKER]: 'Carpeta generada por ax-deploy build. Se borra y se vuelve a crear en cada build.\n',
     'package.json': json(packageJson(config)),
@@ -202,6 +206,7 @@ export async function build(opts: BuildOptions): Promise<BuildResult> {
     [NOTICES_FILE]: noticesText(packages, SERVER_FILE),
     [join(ALTAS_DIR, 'glama.md')]: glama.guide,
     ...(glama.json ? { [join(ALTAS_DIR, GLAMA_JSON_FILE)]: json(glama.json) } : {}),
+    ...Object.fromEntries(kits.map((k) => [join(ALTAS_DIR, k.file), k.guide])),
   }
   for (const [file, text] of Object.entries(outputs)) {
     await mkdir(dirname(join(outDir, file)), { recursive: true })
@@ -210,5 +215,12 @@ export async function build(opts: BuildOptions): Promise<BuildResult> {
 
   const files = [SERVER_FILE, ...Object.keys(outputs)].filter((f) => f !== BUILD_MARKER).sort()
   const bundled = [...new Set(packages.map((p) => `${p.name}@${p.version}`))].sort()
-  return { outDir, files, tools, bundled, glama: { checks: glama.checks, json: Boolean(glama.json) } }
+  return {
+    outDir,
+    files,
+    tools,
+    bundled,
+    glama: { checks: glama.checks, json: Boolean(glama.json) },
+    kits: kits.map(({ id, name, file, checks }) => ({ id, name, file: join(ALTAS_DIR, file), checks })),
+  }
 }
