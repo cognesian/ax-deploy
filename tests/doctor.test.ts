@@ -287,11 +287,11 @@ describe('doctor', () => {
     expect(checkOf(r2, 'glama', 'repositorio público en GitHub')?.detail).toMatch(/60 por hora/)
   })
 
-  it('AllMCPs: la descripción debe tener al menos 40 caracteres', async () => {
+  it('AllMCPs: avisa si la descripción no tiene la longitud recomendada (40–220)', async () => {
     const cwd = await project({ config: { ...baseConfig, description: 'Demasiado corta.' }, glama: true })
     const r = await doctor({ cwd, runner: fakeRunner().runner, fetch: fakeFetch().fetch, now: NOW })
-    expect(checkOf(r, 'allmcps', 'descripción')).toMatchObject({ status: 'fail', detail: expect.stringMatching(/40–220/) })
-    expect(checkOf(r, 'allmcps', 'email de contacto')?.detail).toMatch(/no lo guarda/)
+    expect(checkOf(r, 'allmcps', 'descripción')).toMatchObject({ status: 'warn', detail: expect.stringMatching(/recomienda 40–220/) })
+    expect(checkOf(r, 'allmcps', 'alta')?.detail).toMatch(/ax-deploy allmcps.*no lo guarda/)
   })
 
   it('compara versiones', () => {

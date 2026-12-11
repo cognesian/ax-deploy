@@ -1,0 +1,384 @@
+{
+  "success": true,
+  "count": 54,
+  "categories": [
+    {
+      "name": "☁️ Cloud Platforms",
+      "label": "Cloud Platforms",
+      "emoji": "☁️",
+      "slug": "cloud-platforms",
+      "group": "Cloud & Systems"
+    },
+    {
+      "name": "⚖️ Legal",
+      "label": "Legal",
+      "emoji": "⚖️",
+      "slug": "legal",
+      "group": "Finance & Commerce"
+    },
+    {
+      "name": "🌎 Translation Services",
+      "label": "Translation Services",
+      "emoji": "🌎",
+      "slug": "translation-services",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🌐 Social Media",
+      "label": "Social Media",
+      "emoji": "🌐",
+      "slug": "social-media",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🌳 Environment & Nature",
+      "label": "Environment & Nature",
+      "emoji": "🌳",
+      "slug": "environment-and-nature",
+      "group": "Cloud & Systems"
+    },
+    {
+      "name": "🎓 Education",
+      "label": "Education",
+      "emoji": "🎓",
+      "slug": "education",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🎙️ Podcasts",
+      "label": "Podcasts",
+      "emoji": "🎙️",
+      "slug": "podcasts",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🎙️ Speech-to-Text",
+      "label": "Speech-to-Text",
+      "emoji": "🎙️",
+      "slug": "speech-to-text",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🎥 Multimedia Process",
+      "label": "Multimedia Process",
+      "emoji": "🎥",
+      "slug": "multimedia-process",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🎧 Support & Service Management",
+      "label": "Support & Service Management",
+      "emoji": "🎧",
+      "slug": "support-and-service-management",
+      "group": "Productivity & Work"
+    },
+    {
+      "name": "🎧 Text-to-Speech",
+      "label": "Text-to-Speech",
+      "emoji": "🎧",
+      "slug": "text-to-speech",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🎨 Art & Culture",
+      "label": "Art & Culture",
+      "emoji": "🎨",
+      "slug": "art-and-culture",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🎮 Gaming",
+      "label": "Gaming",
+      "emoji": "🎮",
+      "slug": "gaming",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🎯 Marketing",
+      "label": "Marketing",
+      "emoji": "🎯",
+      "slug": "marketing",
+      "group": "Dev & Coding"
+    },
+    {
+      "name": "🏃 Sports",
+      "label": "Sports",
+      "emoji": "🏃",
+      "slug": "sports",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🏠 Home Automation",
+      "label": "Home Automation",
+      "emoji": "🏠",
+      "slug": "home-automation",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🏠 Real Estate",
+      "label": "Real Estate",
+      "emoji": "🏠",
+      "slug": "real-estate",
+      "group": "Finance & Commerce"
+    },
+    {
+      "name": "🏢 Workplace & Productivity",
+      "label": "Workplace & Productivity",
+      "emoji": "🏢",
+      "slug": "workplace-and-productivity",
+      "group": "Productivity & Work"
+    },
+    {
+      "name": "🏭 Industrial & IoT",
+      "label": "Industrial & IoT",
+      "emoji": "🏭",
+      "slug": "industrial-and-iot",
+      "group": "Cloud & Systems"
+    },
+    {
+      "name": "👤 Customer Data Platforms",
+      "label": "Customer Data Platforms",
+      "emoji": "👤",
+      "slug": "customer-data-platforms",
+      "group": "Databases & Data"
+    },
+    {
+      "name": "👨‍💻 Code Execution",
+      "label": "Code Execution",
+      "emoji": "👨‍💻",
+      "slug": "code-execution",
+      "group": "Dev & Coding"
+    },
+    {
+      "name": "💬 Communication",
+      "label": "Communication",
+      "emoji": "💬",
+      "slug": "communication",
+      "group": "Productivity & Work"
+    },
+    {
+      "name": "💰 Finance & Fintech",
+      "label": "Finance & Fintech",
+      "emoji": "💰",
+      "slug": "finance-and-fintech",
+      "group": "Finance & Commerce"
+    },
+    {
+      "name": "💻 Developer Tools",
+      "label": "Developer Tools",
+      "emoji": "💻",
+      "slug": "developer-tools",
+      "group": "Dev & Coding"
+    },
+    {
+      "name": "📂 Browser Automation",
+      "label": "Browser Automation",
+      "emoji": "📂",
+      "slug": "browser-automation",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "📂 File Systems",
+      "label": "File Systems",
+      "emoji": "📂",
+      "slug": "file-systems",
+      "group": "Dev & Coding"
+    },
+    {
+      "name": "📊 Data Platforms",
+      "label": "Data Platforms",
+      "emoji": "📊",
+      "slug": "data-platforms",
+      "group": "Databases & Data"
+    },
+    {
+      "name": "📊 Data Visualization",
+      "label": "Data Visualization",
+      "emoji": "📊",
+      "slug": "data-visualization",
+      "group": "Databases & Data"
+    },
+    {
+      "name": "📊 Monitoring",
+      "label": "Monitoring",
+      "emoji": "📊",
+      "slug": "monitoring",
+      "group": "Dev & Coding"
+    },
+    {
+      "name": "📋 Product Management",
+      "label": "Product Management",
+      "emoji": "📋",
+      "slug": "product-management",
+      "group": "Productivity & Work"
+    },
+    {
+      "name": "📐 Architecture & Design",
+      "label": "Architecture & Design",
+      "emoji": "📐",
+      "slug": "architecture-and-design",
+      "group": "Cloud & Systems"
+    },
+    {
+      "name": "📟 Embedded System",
+      "label": "Embedded System",
+      "emoji": "📟",
+      "slug": "embedded-system",
+      "group": "Dev & Coding"
+    },
+    {
+      "name": "📦 Delivery",
+      "label": "Delivery",
+      "emoji": "📦",
+      "slug": "delivery",
+      "group": "Security & Auth"
+    },
+    {
+      "name": "🔄 Version Control",
+      "label": "Version Control",
+      "emoji": "🔄",
+      "slug": "version-control",
+      "group": "Dev & Coding"
+    },
+    {
+      "name": "🔎 Search & Data Extraction",
+      "label": "Search & Data Extraction",
+      "emoji": "🔎",
+      "slug": "search-and-data-extraction",
+      "group": "Databases & Data"
+    },
+    {
+      "name": "🔑 Cryptography",
+      "label": "Cryptography",
+      "emoji": "🔑",
+      "slug": "cryptography",
+      "group": "Security & Auth"
+    },
+    {
+      "name": "🔒 Security",
+      "label": "Security",
+      "emoji": "🔒",
+      "slug": "security",
+      "group": "Security & Auth"
+    },
+    {
+      "name": "🔗 Aggregators",
+      "label": "Aggregators",
+      "emoji": "🔗",
+      "slug": "aggregators",
+      "group": "Security & Auth"
+    },
+    {
+      "name": "🔬 Research",
+      "label": "Research",
+      "emoji": "🔬",
+      "slug": "research",
+      "group": "AI & Knowledge"
+    },
+    {
+      "name": "🔮 Spirituality & Esoterica",
+      "label": "Spirituality & Esoterica",
+      "emoji": "🔮",
+      "slug": "spirituality-and-esoterica",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🖥️ Command Line",
+      "label": "Command Line",
+      "emoji": "🖥️",
+      "slug": "command-line",
+      "group": "Dev & Coding"
+    },
+    {
+      "name": "🖥️ OS Automation",
+      "label": "OS Automation",
+      "emoji": "🖥️",
+      "slug": "os-automation",
+      "group": "Dev & Coding"
+    },
+    {
+      "name": "🗄️ Databases",
+      "label": "Databases",
+      "emoji": "🗄️",
+      "slug": "databases",
+      "group": "Databases & Data"
+    },
+    {
+      "name": "🗣️ Conversational AI",
+      "label": "Conversational AI",
+      "emoji": "🗣️",
+      "slug": "conversational-ai",
+      "group": "AI & Knowledge"
+    },
+    {
+      "name": "🗺️ Location Services",
+      "label": "Location Services",
+      "emoji": "🗺️",
+      "slug": "location-services",
+      "group": "Dev & Coding"
+    },
+    {
+      "name": "🤖 Coding Agents",
+      "label": "Coding Agents",
+      "emoji": "🤖",
+      "slug": "coding-agents",
+      "group": "Dev & Coding"
+    },
+    {
+      "name": "🤝 Agreements & Coordination",
+      "label": "Agreements & Coordination",
+      "emoji": "🤝",
+      "slug": "agreements-and-coordination",
+      "group": "Productivity & Work"
+    },
+    {
+      "name": "🧠 Knowledge & Memory",
+      "label": "Knowledge & Memory",
+      "emoji": "🧠",
+      "slug": "knowledge-and-memory",
+      "group": "AI & Knowledge"
+    },
+    {
+      "name": "🧬 Biology & Bioinformatics",
+      "label": "Biology & Bioinformatics",
+      "emoji": "🧬",
+      "slug": "biology-and-bioinformatics",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🧮 Data Science Tools",
+      "label": "Data Science Tools",
+      "emoji": "🧮",
+      "slug": "data-science-tools",
+      "group": "Databases & Data"
+    },
+    {
+      "name": "🚀 Aerospace & Astrodynamics",
+      "label": "Aerospace & Astrodynamics",
+      "emoji": "🚀",
+      "slug": "aerospace-and-astrodynamics",
+      "group": "Cloud & Systems"
+    },
+    {
+      "name": "🚆 Travel & Transportation",
+      "label": "Travel & Transportation",
+      "emoji": "🚆",
+      "slug": "travel-and-transportation",
+      "group": "Media, Web & Bio"
+    },
+    {
+      "name": "🛒 E-Commerce",
+      "label": "E-Commerce",
+      "emoji": "🛒",
+      "slug": "e-commerce",
+      "group": "Finance & Commerce"
+    },
+    {
+      "name": "🛠️ Other Tools and Integrations",
+      "label": "Other Tools and Integrations",
+      "emoji": "🛠️",
+      "slug": "other-tools-and-integrations",
+      "group": "Dev & Coding"
+    }
+  ]
+}

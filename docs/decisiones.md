@@ -700,3 +700,55 @@ Formato: fecha · decisión · fuente consultada (URL).
   en `examples/rgpd-asset-check` dentro de `cognesian/ax-deploy`, y HOL además de que la descripción tiene dos frases
   («DEMO (test payments only). GDPR check: …»). Conviene acortarla al pasar la demo a su propio repositorio
   (paso 3.7). `doctor` muestra los mismos avisos y ningún secreto.
+
+### Paso 3.5 · AllMCPs (§12.3)
+
+- 2026-12-11 · **Visto bueno de Armando al paso 3.4** (commit `24e1392`). mcp.so sigue en el kit como opción de pago
+  con el precio a la vista (69 USD el 2026-12-11); pagar es decisión del constructor. El README de AX-Deploy lo dice
+  también.
+- 2026-12-11 · **API verificada** en la documentación oficial («Updated Dec 1, 2026»), su versión Markdown, la
+  OpenAPI (`info.version` 1.0.0), `llms.txt`, el esquema de la herramienta MCP `submit_mcp_server` (`tools/list` de
+  `https://allmcps.com/api/mcp`, solo lectura) y el HTML de https://allmcps.com/submit. Solo GET y un `tools/list`;
+  no se envió ningún alta · https://allmcps.com/docs/api · https://allmcps.com/docs/api.md ·
+  https://allmcps.com/api/v1/openapi.json · https://allmcps.com/llms.txt
+  - `POST https://allmcps.com/api/v1/submit`, JSON, sin autenticación ni CAPTCHA. Obligatorios: `name`, `url`
+    (`format: uri`; «GitHub repository or website URL»), `description`, `category`, `email` (`format: email`).
+    Opcionales: `tags`, `license`, `authType`, `pricingModel`, `maintenanceStatus`, `compatibleClients`, `supportUrl`.
+  - Respuesta 200: `success`, `message`, `id`, `name`, `url`, `category`, `status: "pending"`, `claim_url` (al
+    verificar la propiedad se aprueba la ficha), `badge_markdown` (no demuestra la propiedad) y
+    `email_confirmation_required` (si el email es nuevo, AllMCPs le manda un enlace de confirmación). 400: `error`,
+    `message` y `details` opcionales.
+  - Categorías: `GET /api/v1/categories` (54 hoy; `name` con emoji, `label`, `slug`, `group`; límite 60 por minuto en
+    las cabeceras `RateLimit-*`). La herramienta MCP exige el **nombre completo con emoji** («Must be one of the exact
+    enum values»); la API REST no lo concreta, así que se envía ese nombre. El constructor puede escribir el slug.
+    Copia de la lista en `tests/fixtures/allmcps.categories.2026-12-11.json`.
+  - **Deprecation/Sunset:** política oficial: si una operación se retira, sus respuestas llevan `Deprecation: true`
+    y, cuando haya fecha, `Sunset`, al menos 90 días antes, con aviso en el blog. «There is currently no deprecated
+    surface in v1» y hoy no llegan esas cabeceras. AX-Deploy las vigila en las dos peticiones y avisa si aparecen.
+  - Condiciones: un asistente puede dar de alta en nombre de quien está autorizado, «one accurate submission per
+    server, no bulk or unattended runs» · https://allmcps.com/terms#prohibited-conduct. Encaja con el envío solo
+    interactivo y con «sí».
+  - **Cambio frente a `docs/destinos.md`:** los 40–220 caracteres de la descripción **no son obligatorios**. Ni la
+    OpenAPI ni el esquema MCP ponen límite; el formulario dice «40–220 characters reads best on cards». `allmcps` y
+    `doctor` lo tratan como aviso (antes `doctor` lo marcaba como fallo).
+- 2026-12-11 · **Qué hace `ax-deploy allmcps`:**
+  - **Ensayo por defecto:** comprueba `repository` (raíz de un repo de GitHub; si falta, no se puede enviar), avisa si
+    la herramienta está en una subcarpeta del repo y de la longitud de la descripción, lee las categorías (GET
+    público) y resuelve `--category` (slug, etiqueta o nombre, sin distinguir mayúsculas). Muestra exactamente lo
+    que se enviaría. No pide el email ni envía nada.
+  - **Envío** solo con `--send` y en una terminal: pide el email en ese momento, enseña el JSON completo con el
+    email y pregunta «¿Enviar ahora…?» (por defecto «No»). Sin terminal, `--send` se niega. Si falta la categoría,
+    deja elegirla de la lista. Al terminar muestra el enlace para reclamar la ficha y si hay que confirmar el email.
+  - Datos enviados: `name` (`title` o, si no hay, `name`), `url`, `description`, `category`, `license` (si está en
+    `ax.config.json`) y `email`. No se envían otros opcionales para no adivinar (lo pide la propia AllMCPs).
+  - **El email** solo vive en memoria: no va en el informe que devuelve la función, no se escribe en archivos y se
+    tapa («<tu email>») si AllMCPs lo repite en un error. No hay opción `--email` para que no quede en el historial
+    de la terminal. Textos del servidor: una línea, sin caracteres de control, máximo 300 caracteres.
+  - `doctor`: el paso manual de AllMCPs pasa a «alta» y apunta a `ax-deploy allmcps`.
+- 2026-12-11 · **Tests** con red falsa y el `fetch` real bloqueado (falla si se llamara): ensayo sin POST, categorías,
+  URL, avisos, red caída y límite, envío con el JSON exacto, «no» sin envío, email no válido, sin terminal, error 400
+  con el email tapado y cabeceras Deprecation/Sunset. El email de prueba es de `example.com`; ningún dato real.
+- 2026-12-11 · Ensayo sobre `examples/rgpd-asset-check` (`--category legal`, única petición real: el GET de
+  categorías): listo para enviar, con el aviso de repositorio compartido (la URL sería `cognesian/ax-deploy`).
+  **No conviene enviarlo hasta el paso 3.7**, con el repositorio propio `cognesian/rgpd-asset-check`: AllMCPs pide una
+  sola alta por servidor.

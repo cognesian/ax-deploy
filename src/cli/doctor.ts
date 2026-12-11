@@ -16,6 +16,7 @@ import { loadConfig, type AxConfig } from '../core/config.js'
 import { findGitRoot, projectSubdir, repoFiles } from '../core/repo-files.js'
 import { GITHUB_MCP_DISCUSSION, MCP_SO_SUBMIT, holReadmeCheck, repoScopeCheck, sentenceCount, type KitCheck } from '../generate/altas.js'
 import { GLAMA_JSON_FILE, GLAMA_SCHEMA, glamaJsonProblem } from '../generate/glama.js'
+import { ALLMCPS_DESC } from './allmcps.js'
 import { defaultRunner, PUBLISHER_TOKEN_FILE, type Runner } from './publish.js'
 
 export type CheckStatus = 'ok' | 'warn' | 'fail' | 'manual'
@@ -66,8 +67,6 @@ export interface DoctorOptions {
 export const MIN_MCP_PUBLISHER = '1.7.6'
 /** El registro MCP caduca la sesión de mcp-publisher a los 5 minutos (docs/decisiones.md, paso 0.7). */
 const PUBLISHER_SESSION_MS = 5 * 60 * 1000
-/** AllMCPs: `description` de 40 a 220 caracteres (https://allmcps.com/api/v1/openapi.json). */
-const ALLMCPS_DESC = { min: 40, max: 220 }
 
 const GITHUB_API = 'https://api.github.com'
 const NPM_REGISTRY = 'https://registry.npmjs.org'
@@ -484,11 +483,11 @@ function allmcpsDestination(f: Facts): DoctorCheck[] {
   const len = f.config.description.length
   c.push(
     len >= ALLMCPS_DESC.min && len <= ALLMCPS_DESC.max
-      ? check('descripción', 'ok', `${len} caracteres (AllMCPs pide ${ALLMCPS_DESC.min}–${ALLMCPS_DESC.max})`)
-      : check('descripción', 'fail', `${len} caracteres; AllMCPs pide ${ALLMCPS_DESC.min}–${ALLMCPS_DESC.max}: alarga "description" en ax.config.json (máximo 100 por el registro)`),
+      ? check('descripción', 'ok', `${len} caracteres (AllMCPs recomienda ${ALLMCPS_DESC.min}–${ALLMCPS_DESC.max})`)
+      : check('descripción', 'warn', `${len} caracteres; AllMCPs recomienda ${ALLMCPS_DESC.min}–${ALLMCPS_DESC.max} para que se lea bien en su listado: alarga "description" en ax.config.json (máximo 100 por el registro)`),
   )
   c.push(repoCheck(f), ...repoScopeChecks(f, 'AllMCPs'))
-  c.push(check('email de contacto', 'manual', 'se te pedirá en el momento del alta; AX-Deploy no lo guarda en ningún archivo'))
+  c.push(check('alta', 'manual', 'ensáyala con "ax-deploy allmcps --category <slug>" y envíala con --send: te pide el email en el momento y tu «sí»; AX-Deploy no lo guarda en ningún archivo'))
   return c
 }
 

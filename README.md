@@ -16,6 +16,7 @@ npx ax-deploy init      # wizard: creates ax.config.json and an ax.tools.ts temp
 npx ax-deploy build     # generates the MCP server and its documentation in ./ax-dist
 npx ax-deploy test      # starts the server and tests each tool, the payment flow and the receipt
 npx ax-deploy doctor    # checks, directory by directory, what you still need to publish (changes nothing)
+npx ax-deploy allmcps --category <slug>   # dry run of the AllMCPs submission (sends nothing; add --send to submit)
 npx ax-deploy publish   # dry run: checks everything and shows what would be published (publishes nothing)
 ```
 
@@ -57,9 +58,18 @@ You submit it yourself: Glama has no submission API. This folder is not included
 
 `build` also writes to `ax-dist/altas/` one guide per directory, which you submit yourself (AX-Deploy sends
 nothing): `hol-plugins.md` (the exact line and steps for the pull request to `hashgraph-online/awesome-ai-plugins`),
-`github-mcp-registry.md` (the onboarding request text and where to post it) and `mcp-so.md` (the form data). Each
+`github-mcp-registry.md` (the onboarding request text and where to post it) and `mcp-so.md` (the form data; on
+2026-12-11 mcp.so only offered a paid submission, 69 USD: paying is your decision). Each
 guide lists its requirements checked offline. Directories list your **whole repository**: keep each tool in its own
 public repository (`build` and `doctor` warn if it lives in a subfolder).
+
+### AllMCPs
+
+`ax-deploy allmcps --category <slug>` submits your server to [AllMCPs](https://allmcps.com) through its public API.
+By default it is a **dry run**: it checks your data, fetches AllMCPs' category list and shows exactly what would be
+sent. With `--send` (in a terminal) it asks for your contact email at that moment, shows everything that will be sent,
+email included, and only submits after your explicit "yes". The email is never written to any file. AllMCPs lists the
+server as pending and returns a link to claim it.
 
 ## Demo
 

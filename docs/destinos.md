@@ -101,7 +101,8 @@ orden alfabético; el CI `validate-contribution.yml` debe pasar; escaneo del có
 Fuentes: https://hol.org/plugins · https://hol.org/plugins/launch-and-promote
 
 **AllMCPs.** API verificada también a mano. Campos obligatorios: `name`, `url`, `description` (40–220 caracteres),
-`category` (de `GET /api/v1/categories`), `email`. Devuelve `status: "pending"` y un enlace para reclamar la ficha.
+`category` (de `GET /api/v1/categories`), `email`. (Corrección del paso 3.5: los 40–220 caracteres son una
+recomendación del formulario, no un requisito de la API; ver `docs/decisiones.md`.) Devuelve `status: "pending"` y un enlace para reclamar la ficha.
 La documentación OpenAPI de `/submit` menciona cabeceras `Deprecation`/`Sunset`: no se vio fecha de retirada, pero hay
 que vigilarlo. No verificado: límites de uso y plazo de revisión.
 Fuentes: https://allmcps.com/submit · https://allmcps.com/api/v1/openapi.json

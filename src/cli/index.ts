@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// CLI de ax-deploy: init, build, test, doctor y publish (§4 y §12.1).
+// CLI de ax-deploy: init, build, test, doctor, allmcps y publish (§4, §12.1 y §12.3).
 import { readFileSync } from 'node:fs'
 import { relative } from 'node:path'
 import * as p from '@clack/prompts'
 import { Command } from 'commander'
+import { allmcps, allmcpsDryRunText, EMAIL_RE, formatAllmcpsResult, type AllmcpsCategory } from './allmcps.js'
 import { build } from './build.js'
 import { doctor, formatDoctorReport } from './doctor.js'
 import { runInitWizard } from './init.js'
@@ -68,6 +69,55 @@ program
   .option('--cwd <carpeta>', 'carpeta del proyecto (donde está ax.config.json)', process.cwd())
   .action(async (opts: { cwd: string }) => {
     console.log(formatDoctorReport(await doctor({ cwd: opts.cwd })))
+  })
+
+program
+  .command('allmcps')
+  .description('Alta en el directorio AllMCPs por su API pública. Ensayo por defecto: solo envía con --send, tu email y tu «sí».')
+  .option('--cwd <carpeta>', 'carpeta del proyecto (donde está ax.config.json)', process.cwd())
+  .option('--category <categoría>', 'categoría de AllMCPs: su slug (p. ej. legal); la lista sale en el ensayo')
+  .option('--send', 'envía de verdad: te pide el email y tu confirmación antes de mandar nada')
+  .action(async (opts: { cwd: string; category?: string; send?: boolean }) => {
+    const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
+    if (opts.send && !interactive) throw new Error('--send necesita una terminal: te pide el email y tu «sí» en el momento.')
+    const r = await allmcps({
+      cwd: opts.cwd,
+      send: Boolean(opts.send),
+      ...(opts.category ? { category: opts.category } : {}),
+      ...(opts.send
+        ? {
+            chooseCategory: async (cats: AllmcpsCategory[]) => {
+              const v = await p.select({
+                message: 'Categoría de AllMCPs',
+                options: cats.map((c) => ({ value: c.slug, label: c.name, hint: c.group ?? '' })),
+              })
+              return p.isCancel(v) ? undefined : v
+            },
+            askEmail: async (summary: string) => {
+              console.log(summary)
+              const v = await p.text({
+                message: 'Email de contacto para AllMCPs (solo se envía a AllMCPs; AX-Deploy no lo guarda)',
+                validate: (s) => (s && EMAIL_RE.test(s.trim()) ? undefined : 'Escribe un email válido.'),
+              })
+              return p.isCancel(v) ? undefined : v
+            },
+            confirm: async (summary: string) => {
+              console.log(summary)
+              const yes = await p.confirm({ message: '¿Enviar ahora el alta a AllMCPs? Esto es público.', initialValue: false })
+              return yes === true
+            },
+          }
+        : {}),
+    })
+    if (r.sent) {
+      console.log(formatAllmcpsResult(r))
+      return
+    }
+    // Ensayo, o envío que no llegó a pedir el email: el resumen; si se llegó a pedir, solo cómo terminó.
+    const askedEmail = r.steps.some((s) => s.name === 'envío' || s.name === 'email')
+    console.log(askedEmail ? formatAllmcpsResult(r) : allmcpsDryRunText(r))
+    console.log(r.ready && !opts.send ? 'Ensayo terminado: no se ha enviado nada. Para enviar: añade --send.' : 'No se ha enviado nada.')
+    if (!r.ready) process.exitCode = 1
   })
 
 program
