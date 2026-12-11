@@ -46,6 +46,13 @@ consulta, `openWorldHint` si habla con Internet…). Son pistas para el cliente;
 `publish` solo publica en npm y en el Official MCP Registry con `--confirm` o si respondes «sí» en la terminal, y
 nunca si alguna comprobación falla. Antes necesitas `npm login` y `mcp-publisher login github`.
 
+### Glama
+
+Con `"maintainers": ["<tu usuario de GitHub>"]` en `ax.config.json`, `build` deja en `ax-dist/altas/` el
+`glama.json` (cópialo a la raíz de tu repositorio; obligatorio si el repo es de una organización) y `glama.md`, con
+los requisitos comprobados y los datos del formulario «Add MCP Server» de https://glama.ai/mcp/servers. El alta la
+haces tú: Glama no tiene API de alta. Esta carpeta no entra en el paquete npm.
+
 ## Demostración
 
 [`examples/rgpd-asset-check`](examples/rgpd-asset-check) es una herramienta real empaquetada con AX-Deploy: comprueba

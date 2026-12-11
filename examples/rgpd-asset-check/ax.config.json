@@ -6,6 +6,7 @@
   "title": "RGPD Asset Check",
   "license": "Apache-2.0",
   "repository": "https://github.com/cognesian/ax-deploy",
+  "maintainers": ["armapi"],
   "rulesetVersion": "2026.12.1",
   "billing": {
     "provider": "polar",

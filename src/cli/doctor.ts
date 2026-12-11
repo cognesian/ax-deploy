@@ -2,16 +2,18 @@
 // y le dice qué le falta y cómo conseguirlo.
 //
 // Reglas de seguridad (§12.1 y §3.4):
-// - No escribe ni cambia nada: solo lee ax.config.json, mira si existen LICENSE, README y glama.json y ejecuta los
+// - No escribe ni cambia nada: solo lee ax.config.json y glama.json, mira si existen LICENSE y README y ejecuta los
 //   comandos de estado de cada herramienta (`npm whoami`, `mcp-publisher --version`, `gh auth status`), que no
 //   muestran claves. De esas salidas solo se toma el nombre de usuario o la versión; nunca se imprimen enteras.
 // - Nunca lee secretos: de la sesión de mcp-publisher solo mira si el archivo existe y cuándo se escribió (`stat`),
 //   sin abrirlo. No lee .npmrc, .git/config ni variables de entorno.
 // - En la red solo hace consultas públicas sin autenticación (GET a la API de GitHub, al registro de npm y al
 //   Official MCP Registry), sin enviar ninguna credencial.
-import { existsSync, statSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { loadConfig, type AxConfig } from '../core/config.js'
+import { findGitRoot, repoFiles } from '../core/repo-files.js'
+import { GLAMA_JSON_FILE, GLAMA_SCHEMA, glamaJsonProblem } from '../generate/glama.js'
 import { defaultRunner, PUBLISHER_TOKEN_FILE, type Runner } from './publish.js'
 
 export type CheckStatus = 'ok' | 'warn' | 'fail' | 'manual'
@@ -104,25 +106,7 @@ export function compareVersions(a: string, b: string): number {
   return 0
 }
 
-/** Primer archivo que existe de la lista, en la carpeta dada. Solo comprueba que existe; no lo abre. */
-function findFile(dir: string, names: string[]): string | undefined {
-  for (const n of names) if (existsSync(join(dir, n))) return n
-  return undefined
-}
-
-/** Raíz del repositorio git (carpeta con `.git`) que contiene `dir`, o undefined. No ejecuta git ni lee su config. */
-export function findGitRoot(dir: string): string | undefined {
-  let d = resolve(dir)
-  for (;;) {
-    if (existsSync(join(d, '.git'))) return d
-    const up = dirname(d)
-    if (up === d) return undefined
-    d = up
-  }
-}
-
-const LICENSE_FILES = ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'LICENCE', 'LICENCE.md', 'COPYING', 'COPYING.md']
-const README_FILES = ['README.md', 'README', 'README.markdown', 'readme.md']
+export { findGitRoot }
 
 // ---------- Datos que se recogen una sola vez ----------
 
@@ -142,7 +126,8 @@ interface Facts {
   gitRoot?: string
   licenseFile?: string
   readmeFile?: string
-  glamaJson: boolean
+  /** glama.json en la raíz del repositorio; `problem` si no cumple el formato de Glama. */
+  glamaJson: { exists: boolean; problem?: string }
   githubRepo?: Lookup<RepoInfo>
   /** Tipo de la cuenta de GitHub del espacio de nombres de mcpName (`User` u `Organization`). */
   namespace: { owner: string; type: Lookup<string> }
@@ -174,23 +159,20 @@ async function gatherFacts(opts: DoctorOptions): Promise<Facts> {
   const now = (opts.now ?? new Date()).getTime()
   const config = await loadConfig(cwd)
   const repo = parseRepo(config.repository)
-  const gitRoot = findGitRoot(cwd)
   const nsOwner = config.mcpName.slice('io.github.'.length).split('/')[0] ?? ''
-
-  // Archivos locales: el proyecto y la raíz del repositorio (lo que se ve en GitHub).
-  const dirs = gitRoot && gitRoot !== cwd ? [cwd, gitRoot] : [cwd]
-  const inDirs = (names: string[]) => {
-    for (const d of dirs) {
-      const f = findFile(d, names)
-      if (f) return join(d, f)
+  const { gitRoot, licenseFile, readmeFile } = repoFiles(cwd)
+  // glama.json no es un secreto: se lee para comprobar que tiene "maintainers".
+  const glamaPath = join(gitRoot ?? cwd, GLAMA_JSON_FILE)
+  let glamaJson: Facts['glamaJson'] = { exists: false }
+  if (existsSync(glamaPath)) {
+    let problem: string | undefined
+    try {
+      problem = glamaJsonProblem(JSON.parse(readFileSync(glamaPath, 'utf8')))
+    } catch {
+      problem = 'no es JSON válido'
     }
-    return undefined
+    glamaJson = { exists: true, ...(problem ? { problem } : {}) }
   }
-  const licenseFile = inDirs(LICENSE_FILES)
-  // El README que ven Glama y GitHub es el de la raíz del repositorio.
-  const rootReadme = gitRoot ? findFile(gitRoot, README_FILES) : undefined
-  const readmeFile = gitRoot ? (rootReadme ? join(gitRoot, rootReadme) : undefined) : inDirs(README_FILES)
-  const glamaJson = existsSync(join(gitRoot ?? cwd, 'glama.json'))
 
   const githubRepoP: Promise<Lookup<RepoInfo> | undefined> = repo
     ? get(`${GITHUB_API}/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`, GITHUB_HEADERS).then((r) => {
@@ -452,7 +434,7 @@ function officialRegistryDestination(f: Facts): DoctorCheck[] {
   } else {
     c.push(check('estado en el registro', 'warn', `no se pudo consultar: ${f.registry.reason}`))
   }
-  c.push(check('orden', 'manual', 'el paquete tiene que estar antes en npm: "ax-deploy publish" lo hace en ese orden'))
+  c.push(check('orden', 'ok', 'el paquete tiene que estar antes en npm: "ax-deploy publish" lo hace en ese orden'))
   return c
 }
 
@@ -460,15 +442,20 @@ function glamaDestination(f: Facts): DoctorCheck[] {
   const c = [repoCheck(f), ...licenseChecks(f), readmeCheck(f)]
   const orgRepo = f.githubRepo?.kind === 'found' && f.githubRepo.value.ownerType === 'Organization'
   const where = f.gitRoot ? `la raíz del repositorio (${f.gitRoot})` : 'la raíz del repositorio'
-  const content = '{"$schema":"https://glama.ai/mcp/schemas/server.json","maintainers":["<tu usuario de GitHub>"]}'
-  if (f.glamaJson) {
+  const kit = `${f.config.outDir}/altas/glama.json`
+  const howTo = f.config.maintainers
+    ? `"ax-deploy build" lo deja en ${kit}: cópialo a ${where} y súbelo a GitHub`
+    : `añade "maintainers": ["<tu usuario de GitHub>"] a ax.config.json y ejecuta "ax-deploy build", que lo deja en ${kit}; cópialo a ${where} y súbelo a GitHub`
+  if (f.glamaJson.exists && !f.glamaJson.problem) {
     c.push(check('glama.json', 'ok', `encontrado en ${where} (comprueba que esté subido a GitHub)`))
+  } else if (f.glamaJson.exists) {
+    c.push(check('glama.json', orgRepo ? 'fail' : 'warn', `el glama.json de ${where} no sirve: ${f.glamaJson.problem}. Usa el formato de ${GLAMA_SCHEMA}: ${howTo}`))
   } else if (orgRepo) {
-    c.push(check('glama.json', 'fail', `el repositorio es de una organización: Glama exige glama.json en ${where} con ${content}, subido a GitHub`))
+    c.push(check('glama.json', 'fail', `el repositorio es de una organización: Glama exige glama.json con tu usuario en "maintainers": ${howTo}`))
   } else {
-    c.push(check('glama.json', 'warn', `recomendado para reclamar la ficha: crea glama.json en ${where} con ${content}`))
+    c.push(check('glama.json', 'warn', `recomendado para reclamar la ficha: ${howTo}`))
   }
-  c.push(check('cuenta de Glama', 'manual', 'necesitas una cuenta de Glama enlazada a GitHub; el alta se hace a mano en https://glama.ai/mcp/servers («Add Server»)'))
+  c.push(check('cuenta de Glama', 'manual', `necesitas una cuenta de Glama enlazada a GitHub; el alta se hace a mano en https://glama.ai/mcp/servers («Add MCP Server»), con los datos de ${f.config.outDir}/altas/glama.md`))
   return c
 }
 
@@ -557,12 +544,16 @@ export function formatDoctorReport(r: DoctorReport): string {
   for (const d of r.destinations) {
     const fails = d.checks.filter((c) => c.status === 'fail').map((c) => c.name)
     const warns = d.checks.filter((c) => c.status === 'warn').map((c) => c.name)
+    // Requisitos técnicos cumplidos, pero queda un paso que solo puede dar el constructor (•).
+    const yourStep = d.checks.some((c) => c.status === 'manual') ? ' · falta tu paso' : ''
     const text =
       d.state === 'missing'
         ? `✖ falta: ${fails.join(', ')}`
         : d.state === 'warnings'
-          ? `⚠ listo, con avisos: ${warns.join(', ')}`
-          : '✔ listo'
+          ? `⚠ ${yourStep ? 'requisitos OK' : 'listo'}, con avisos: ${warns.join(', ')}${yourStep}`
+          : yourStep
+            ? `✔ requisitos OK${yourStep}`
+            : '✔ listo'
     lines.push(`  ${d.name.padEnd(22)} ${text}`)
   }
   lines.push('', `Leyenda: ✔ bien · ⚠ aviso · ✖ falta · • lo haces tú (no se puede comprobar desde aquí). doctor no ha cambiado nada.`)

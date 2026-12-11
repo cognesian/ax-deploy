@@ -19,7 +19,7 @@ const program = new Command()
 
 program
   .command('build')
-  .description('Genera el servidor MCP, server.json, llms.txt, SKILL.md y README.md en la carpeta de salida.')
+  .description('Genera el servidor MCP, server.json, llms.txt, SKILL.md, README.md y el kit de altas en la carpeta de salida.')
   .option('--cwd <carpeta>', 'carpeta del proyecto (donde está ax.config.json)', process.cwd())
   .action(async (opts: { cwd: string }) => {
     const r = await build({ cwd: opts.cwd })
@@ -28,6 +28,13 @@ program
     for (const f of r.files) console.log(`  ${f}`)
     console.log(`Herramientas: ${r.tools.map((t) => `${t.name} (${t.tier})`).join(', ')}`)
     console.log(`Librerías incluidas: ${r.bundled.length} (licencias en THIRD_PARTY_NOTICES.txt)`)
+    const missing = r.glama.checks.filter((c) => !c.ok)
+    console.log(
+      missing.length === 0
+        ? `Glama: requisitos locales OK; datos del alta en ${where}/altas/glama.md (el alta la haces tú)`
+        : `Glama: falta ${missing.map((c) => c.name).join(', ')}; detalles en ${where}/altas/glama.md`,
+    )
+    for (const c of missing) console.log(`  ✖ ${c.name}: ${c.detail}`)
   })
 
 program

@@ -597,3 +597,39 @@ Formato: fecha · decisión · fuente consultada (URL).
 - 2026-12-11 · Sobre `examples/rgpd-asset-check` (con red, sin sesión de npm): faltan sesión de npm y `glama.json`
   (repo de la organización `cognesian`); avisos: mcp-publisher 1.8.21 frente a 1.8.25 y versión 0.2.0 ya publicada;
   AllMCPs, HOL, GitHub MCP Registry y mcp.so listos a falta de los pasos manuales. No mostró ningún secreto.
+
+### Paso 3.3 · Glama (§12.2)
+
+- 2026-12-11 · **Formato de `glama.json` verificado** en la documentación oficial; no ha cambiado desde
+  `docs/destinos.md`. Esquema (`$id` `https://glama.ai/mcp/schemas/server.json`, draft-07): solo `maintainers`,
+  obligatorio, lista de textos sin repetir («GitHub usernames that have permission to maintain the server»); sin
+  `minItems` ni más propiedades definidas. Va en la raíz del repositorio de GitHub; obligatorio si el repo es de una
+  organización (en un repo personal basta iniciar sesión en Glama con GitHub). Copia del esquema en
+  `tests/fixtures/glama.schema.2026-12-11.json` y el test valida el `glama.json` generado contra ella ·
+  https://glama.ai/mcp/schemas/server.json · https://glama.ai/blog/2025-07-08-what-is-glamajson · https://glama.ai/mcp/faq
+- 2026-12-11 · **Requisitos de Glama** (FAQ): alta con «Add MCP Server» en https://glama.ai/mcp/servers con la URL del
+  repositorio de GitHub, un nombre visible y una descripción corta; licencia reconocida («Servers without one cannot be
+  deployed»); README y `glama.json` en la raíz suman en su puntuación. Los servidores que se ejecutan desde el código
+  tienen que estar en GitHub. **No verificado:** los nombres exactos de los campos del formulario (hace falta sesión) y
+  si Glama importa del registro oficial los servidores npm/stdio (la FAQ solo lo dice de los remotos Streamable HTTP).
+- 2026-12-11 · **Decisiones de diseño (pendientes del visto bueno de Armando):**
+  - Nuevo campo opcional `maintainers` en `ax.config.json` (usuarios de GitHub, personas, al menos uno y sin
+    repetir). No se deduce del repositorio porque en una organización el dueño del repo no es una persona, y `build`
+    no consulta la red ni la sesión de `gh`. Sin `maintainers`, `build` no genera `glama.json` y la guía dice cómo.
+    En la demo: `armapi` (la cuenta con la que se publicó en el registro, ver paso 0.7).
+  - `build` **no escribe fuera de su carpeta de salida**: deja `ax-dist/altas/glama.json` y `ax-dist/altas/glama.md`
+    (requisitos, pasos y datos del formulario) y el constructor copia `glama.json` a la raíz del repo. La carpeta
+    `altas/` no entra en el paquete npm (`files` del package.json generado no la incluye).
+  - `build` comprueba sin red licencia (`license` y archivo LICENSE), README en la raíz del repositorio, `repository`
+    y `maintainers`, y lo muestra al terminar; no falla el build por ello. Que el repo sea público y que GitHub
+    reconozca la licencia lo sigue comprobando `doctor`. Si el proyecto está en una subcarpeta del repo (caso de la
+    demo), la guía avisa de que Glama mira la raíz: la ficha será la del repositorio entero.
+- 2026-12-11 · **`doctor`:** lee `glama.json` si existe (no es un secreto) y comprueba que tenga `maintainers` válidos;
+  sus mensajes apuntan a `ax-dist/altas/`. El resumen dice «✔ requisitos OK · falta tu paso» (o «⚠ requisitos OK, con
+  avisos: … · falta tu paso») cuando no falla nada pero queda un paso marcado • que solo puede dar el constructor;
+  «✔ listo» solo cuando no queda nada. La comprobación «orden» del registro pasa de • a ✔: no es un paso del
+  constructor, lo hace `publish`.
+- 2026-12-11 · Sobre `examples/rgpd-asset-check`: `build` genera `altas/glama.json` (`maintainers: ["armapi"]`) y
+  `altas/glama.md` con requisitos locales OK; `doctor` sigue marcando «falta glama.json» hasta que se copie a la raíz
+  de `cognesian/ax-deploy` y se suba (no se ha hecho: es público). Ojo: Glama listará el repositorio entero
+  `cognesian/ax-deploy`, cuyo README raíz es el de AX-Deploy, no el de la demo.

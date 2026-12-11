@@ -16,7 +16,8 @@ interface ProjectOpts {
   config?: Record<string, unknown>
   license?: boolean
   readme?: boolean
-  glama?: boolean
+  /** true: glama.json válido; texto: ese contenido tal cual. */
+  glama?: boolean | string
 }
 
 const baseConfig = {
@@ -35,7 +36,10 @@ async function project(o: ProjectOpts = {}): Promise<string> {
   writeFileSync(join(dir, 'ax.config.json'), JSON.stringify(o.config ?? baseConfig))
   if (o.license ?? true) writeFileSync(join(dir, 'LICENSE'), 'MIT License\n')
   if (o.readme ?? true) writeFileSync(join(dir, 'README.md'), '# mi-servidor\n')
-  if (o.glama) writeFileSync(join(dir, 'glama.json'), '{}')
+  if (o.glama) {
+    const text = typeof o.glama === 'string' ? o.glama : '{"$schema":"https://glama.ai/mcp/schemas/server.json","maintainers":["ana"]}'
+    writeFileSync(join(dir, 'glama.json'), text)
+  }
   return dir
 }
 
@@ -132,7 +136,15 @@ describe('doctor', () => {
     // Repo y espacio de nombres del mismo dueño: no hace falta consultar /users (ahorra límite de GitHub).
     expect(net.calls.map((c) => c.url)).not.toContain('https://api.github.com/users/ana')
     // Nada de las salidas de las herramientas (ni la sesión) aparece en el informe.
-    expect(formatDoctorReport(r)).not.toContain(SECRET)
+    const text = formatDoctorReport(r)
+    expect(text).not.toContain(SECRET)
+    // Resumen: «listo» solo si no queda nada; si queda un paso del constructor (•), «requisitos OK · falta tu paso».
+    const summary = text.slice(text.indexOf('Resumen'))
+    expect(summary).toMatch(/npm {20}✔ listo$/m)
+    expect(summary).toMatch(/Official MCP Registry {2}✔ listo$/m)
+    for (const name of ['Glama', 'AllMCPs', 'HOL Plugins', 'GitHub MCP Registry', 'mcp.so']) {
+      expect(summary).toMatch(new RegExp(`^  ${name.replace('.', '\\.')} +✔ requisitos OK · falta tu paso$`, 'm'))
+    }
   })
 
   it('proyecto sin nada: dice qué falta y cómo conseguirlo', async () => {
@@ -176,7 +188,7 @@ describe('doctor', () => {
       'https://registry.modelcontextprotocol.io/v0.1/servers/io.github.acme%2Fmi-servidor/versions/latest': notFound,
     })
     const r = await doctor({ cwd, runner, fetch, publisherTokenFile: join(cwd, 'no-existe.json'), now: NOW })
-    expect(checkOf(r, 'glama', 'glama.json')).toMatchObject({ status: 'fail', detail: expect.stringMatching(/organización.*"maintainers"/) })
+    expect(checkOf(r, 'glama', 'glama.json')).toMatchObject({ status: 'fail', detail: expect.stringMatching(/organización.*"maintainers".*ax-dist\/altas\/glama\.json/) })
     expect(checkOf(r, 'mcp-registry', 'espacio de nombres io.github.acme')).toMatchObject({ status: 'manual', detail: expect.stringMatching(/Owner.*read:org/) })
   })
 
@@ -191,6 +203,25 @@ describe('doctor', () => {
     expect(checkOf(r, 'glama', 'glama.json')?.status).toBe('warn')
     expect(checkOf(r, 'mcp-registry', 'mcpName y repositorio')?.status).toBe('warn')
     expect(calls.map((c) => c.url)).toContain('https://api.github.com/users/ana')
+  })
+
+  it('glama.json que no sirve: aviso en cuenta personal, falta en organización', async () => {
+    const personal = await doctor({ cwd: await project({ glama: '{}' }), runner: fakeRunner().runner, fetch: fakeFetch().fetch, now: NOW })
+    expect(checkOf(personal, 'glama', 'glama.json')).toMatchObject({ status: 'warn', detail: expect.stringMatching(/falta "maintainers"/) })
+
+    const config = { ...baseConfig, maintainers: ['ana'], repository: 'https://github.com/acme/mi-servidor' }
+    const { fetch } = fakeFetch({
+      'https://api.github.com/repos/acme/mi-servidor': ok({ private: false, archived: false, owner: { type: 'Organization' }, license: { spdx_id: 'MIT' } }),
+    })
+    const org = await doctor({ cwd: await project({ config, glama: 'no es json' }), runner: fakeRunner().runner, fetch, now: NOW })
+    expect(checkOf(org, 'glama', 'glama.json')).toMatchObject({ status: 'fail', detail: expect.stringMatching(/no es JSON válido.*"ax-deploy build" lo deja en ax-dist\/altas\/glama\.json/) })
+  })
+
+  it('con avisos y un paso del constructor: el resumen dice las dos cosas', async () => {
+    const cwd = await project()
+    const r = await doctor({ cwd, runner: fakeRunner().runner, fetch: fakeFetch().fetch, now: NOW })
+    expect(byId(r, 'glama').state).toBe('warnings')
+    expect(formatDoctorReport(r)).toMatch(/^  Glama +⚠ requisitos OK, con avisos: glama\.json · falta tu paso$/m)
   })
 
   it('mcp-publisher antiguo o desactualizado', async () => {

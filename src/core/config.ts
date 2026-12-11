@@ -39,6 +39,19 @@ export const AxConfigSchema = z.strictObject({
     .url({ protocol: /^https$/, hostname: /^github\.com$/ })
     .optional(),
   /**
+   * Usuarios de GitHub (personas, no organizaciones) que mantienen el servidor. Van a `glama.json` (§12.2): Glama
+   * da acceso de administración de la ficha a quien aparezca aquí.
+   */
+  maintainers: z
+    .array(
+      z
+        .string()
+        .regex(/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/, 'Usuario de GitHub no válido (sin @ ni espacios).'),
+    )
+    .min(1)
+    .refine((a) => new Set(a.map((u) => u.toLowerCase())).size === a.length, 'Hay usuarios repetidos.')
+    .optional(),
+  /**
    * Cobro de las herramientas `paid` (§5). Obligatorio si hay alguna; en la v1 solo existe Polar. Solo datos
    * públicos: el servidor generado se ejecuta en el ordenador del comprador.
    */

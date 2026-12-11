@@ -46,6 +46,13 @@ Optionally, each tool can declare MCP annotations (`annotations: { readOnlyHint:
 `publish` only publishes to npm and the Official MCP Registry with `--confirm` or if you answer "yes" in the
 terminal, and never if any check fails. You need `npm login` and `mcp-publisher login github` first.
 
+### Glama
+
+With `"maintainers": ["<your GitHub username>"]` in `ax.config.json`, `build` writes to `ax-dist/altas/` a
+`glama.json` (copy it to the root of your repository; required if the repo belongs to an organization) and
+`glama.md`, with the checked requirements and the data for the "Add MCP Server" form at https://glama.ai/mcp/servers.
+You submit it yourself: Glama has no submission API. This folder is not included in the npm package.
+
 ## Demo
 
 [`examples/rgpd-asset-check`](examples/rgpd-asset-check) is a real tool packaged with AX-Deploy: it checks which

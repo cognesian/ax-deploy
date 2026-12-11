@@ -28,6 +28,14 @@ describe('parseConfig', () => {
     expect(parseConfig({ ...base, repository: 'https://github.com/a/b' }).repository).toBe('https://github.com/a/b')
   })
 
+  it('maintainers: usuarios de GitHub válidos, al menos uno y sin repetir', () => {
+    expect(parseConfig({ ...base, maintainers: ['armapi', 'ana-b'] }).maintainers).toEqual(['armapi', 'ana-b'])
+    expect(() => parseConfig({ ...base, maintainers: [] })).toThrow()
+    expect(() => parseConfig({ ...base, maintainers: ['@armapi'] })).toThrow(/GitHub/)
+    expect(() => parseConfig({ ...base, maintainers: ['ana--b'] })).toThrow(/GitHub/)
+    expect(() => parseConfig({ ...base, maintainers: ['Ana', 'ana'] })).toThrow(/repetidos/)
+  })
+
   it('rechaza campos desconocidos (p. ej. un secreto metido por error)', () => {
     expect(() => parseConfig({ ...base, polarToken: 'x' })).toThrow()
   })

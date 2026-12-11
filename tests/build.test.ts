@@ -22,6 +22,7 @@ describe('build', () => {
     expect(r.files).toEqual([
       'README.md',
       'THIRD_PARTY_NOTICES.txt',
+      'altas/glama.md',
       'llms.txt',
       'package.json',
       'server.js',
@@ -86,6 +87,24 @@ describe('build', () => {
     expect(front).toMatch(/^name: ax-demo-server$/m)
     expect(front).toMatch(/^description: ".+"$/m)
     expect(s).toContain('claude mcp add --transport stdio ax-demo-server -- npx -y ax-demo-server')
+  })
+
+  it('kit de Glama: sin "maintainers" no hay glama.json y la guía dice cómo conseguirlo', () => {
+    expect(r.glama.json).toBe(false)
+    expect(existsSync(join(r.outDir, 'altas', 'glama.json'))).toBe(false)
+    const g = read('altas/glama.md')
+    expect(g).toContain('| GitHub repository URL | https://github.com/cognesian/ax-deploy |')
+    expect(g).toContain('| Name | AX Demo |')
+    expect(g).toContain('| Description | Servidor de prueba de ax-deploy. |')
+    expect(g).toContain('https://glama.ai/mcp/servers')
+    expect(g).toMatch(/añade `"maintainers"/)
+    // El proyecto está en una subcarpeta del repositorio de ax-deploy: Glama mira la raíz.
+    expect(g).toContain('`tests/fixtures/demo`')
+    expect(r.glama.checks.map((c) => [c.name, c.ok])).toEqual([
+      ['repositorio', true], ['licencia', true], ['archivo LICENSE', true], ['README', true], ['maintainers', false],
+    ])
+    // El kit no entra en el paquete npm.
+    expect(JSON.parse(read('package.json')).files).not.toContain('altas')
   })
 
   it('no vacía una carpeta de salida con archivos ajenos', async () => {
