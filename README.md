@@ -20,6 +20,29 @@ npx ax-deploy allmcps --category <slug>   # dry run of the AllMCPs submission (s
 npx ax-deploy publish   # dry run: checks everything and shows what would be published (publishes nothing)
 ```
 
+## Problems your tools solve
+
+Agents and people look for a tool by its problem ("does my website leak my visitors' IP?"), not by its name. Give
+each tool, in `ax.tools.ts`, the questions or symptoms it solves, in your users' own words (1–10 one-line phrases,
+up to 200 characters each, any language):
+
+```ts
+defineTool({
+  name: 'quick_scan',
+  // …
+  problems: [
+    "Does my website leak its visitors' IP addresses to third parties?",
+    'Is my site GDPR compliant if it loads Google Fonts or other external resources?',
+  ],
+})
+```
+
+`build` organizes README.md, SKILL.md and llms.txt around them (problem → tool, then install with real `npx`
+examples for Claude Code and other MCP clients, then each tool) and also generates `llms-full.txt`: all the
+documentation in one file for agents, with the JSON input schema of each tool and the exact response formats. The
+problems also go into the SKILL.md description, which is what agents read to choose a skill. Without `problems`,
+the first sentence of the description is used.
+
 ## Paid tools
 
 In `ax.config.json`, `billing` holds the public Polar data and the **price** (the same price your product has in
@@ -34,8 +57,8 @@ Polar; in v1, one-time payment only):
 }
 ```
 
-AX-Deploy automatically adds to the description of each paid tool (and to SKILL.md, llms.txt, README and the
-`PAYMENT_REQUIRED` response) the price, the fact that payment goes through Polar, and that **calling it without a
+AX-Deploy automatically adds to the description of each paid tool (and to SKILL.md, llms.txt, llms-full.txt, README and
+the `PAYMENT_REQUIRED` response) the price, the fact that payment goes through Polar, and that **calling it without a
 license is free and safe**: it only returns `PAYMENT_REQUIRED` with the checkout link, and the tool never charges
 anything by itself. This way the agent does not need to ask the user for permission just to see the price.
 

@@ -38,6 +38,20 @@ describe('defineTool', () => {
     expect(bad({ readOnlyHint: 'yes' })).toThrow()
   })
 
+  it('acepta "problems" (recortados y congelados) y rechaza listas mal hechas', () => {
+    const base = { name: 'a', tier: 'free' as const, description: 'x', input: z.object({}), handler: () => 1 }
+    const t = defineTool({ ...base, problems: ['  Does my site leak IPs?  ', '¿Filtra mi web la IP?'] })
+    expect(t.problems).toEqual(['Does my site leak IPs?', '¿Filtra mi web la IP?'])
+    expect(Object.isFrozen(t.problems)).toBe(true)
+    expect(defineTool(base).problems).toBeUndefined()
+    expect(() => defineTool({ ...base, problems: [] })).toThrow(/al menos un problema/)
+    expect(() => defineTool({ ...base, problems: [' '] })).toThrow(/no puede estar vacío/)
+    expect(() => defineTool({ ...base, problems: ['x'.repeat(201)] })).toThrow(/200 caracteres/)
+    expect(() => defineTool({ ...base, problems: ['una\ndos'] })).toThrow(/una sola línea/)
+    expect(() => defineTool({ ...base, problems: ['Igual', 'igual'] })).toThrow(/repetidos/)
+    expect(() => defineTool({ ...base, problems: Array.from({ length: 11 }, (_, i) => `p${i}`) })).toThrow(/Máximo 10/)
+  })
+
   it('rechaza nombres no válidos', () => {
     expect(() =>
       defineTool({ name: 'Quick-Scan', tier: 'free', description: 'x', input: z.object({}), handler: () => 1 }),

@@ -72,4 +72,20 @@ describe('rgpd-asset-check · build', () => {
     expect(llms).toMatch(/GDPR/)
     expect(llms).toMatch(/third parties/)
   })
+
+  it('ordenada por el problema del usuario, con sus palabras, en los cuatro documentos', () => {
+    const leak = '- "Does my website leak its visitors\' IP addresses to third parties?" → `quick_scan` (free)'
+    const fix = '`full_report` (paid, 9 USD, one-time, via Polar, test mode)'
+    for (const f of ['README.md', 'llms.txt', 'llms-full.txt', 'skills/rgpd-asset-check/SKILL.md']) {
+      const t = read(f)
+      expect(t, f).toContain(leak)
+      expect(t, f).toContain(fix)
+      expect(t, f).toContain('¿Mi web filtra la IP de sus visitantes a terceros (RGPD)?')
+      expect(t.indexOf(leak), f).toBeLessThan(t.indexOf('### quick_scan'))
+    }
+    // La descripción de la skill (lo que el agente lee para elegirla) lleva los problemas.
+    expect(read('skills/rgpd-asset-check/SKILL.md').split('---')[1]).toContain("leak its visitors' IP addresses")
+    expect(read('README.md')).toContain('claude mcp add --transport stdio rgpd-asset-check -- npx -y rgpd-asset-check')
+    expect(read('llms-full.txt')).toContain('"amount": 9')
+  })
 })

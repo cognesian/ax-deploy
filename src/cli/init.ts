@@ -102,11 +102,14 @@ export function toolsTemplate(withPaid: boolean): string {
 import * as z from 'zod'
 
 // Declare your tools here. Each one needs: name, tier ('free' | 'paid'), description, input (Zod) and handler.
+// "problems" (optional, recommended): the questions or symptoms, in your users' words, that the tool solves.
+// AX-Deploy builds README.md, SKILL.md, llms.txt and llms-full.txt around them, so agents find your tool.
 export default [
   defineTool({
     name: 'hello',
     tier: 'free',
     description: 'Free example: replace it with your own tool.',
+    problems: ['How do I greet someone by name?'],
     input: z.object({ name: z.string().min(1).describe('Who to greet.').meta({ examples: ['Ada'] }) }),
     handler: async ({ name }) => ({ message: \`Hello, \${name}!\` }),
   }),${paid}

@@ -10,6 +10,7 @@ export default [
       url: z.url().describe('Página a revisar.').meta({ examples: ['https://www.example.eu'] }),
       deep: z.boolean().optional(),
     }),
+    problems: ['¿De qué dominio es esta URL?', 'Which domain does this link point to?'],
     handler: async ({ url }) => ({ domain: new URL(url).hostname }),
     annotations: { readOnlyHint: true, openWorldHint: false },
   }),

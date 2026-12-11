@@ -22,6 +22,14 @@ export default [
       'configured in Tag Manager, embeds, images. Free. Use it when asked whether a website sends visitor data or ' +
       'IPs to third parties or loads external resources.',
     input,
+    // Problemas en palabras de quien los busca: build ordena la documentación por ellos (§12.5).
+    problems: [
+      "Does my website leak its visitors' IP addresses to third parties?",
+      'Is my site GDPR compliant if it loads Google Fonts, CDNs or other external resources?',
+      'Which external domains does this web page contact: fonts, scripts, CDNs, analytics, ads or embeds?',
+      'Which trackers or analytics does this site load through Google Tag Manager?',
+      '¿Mi web filtra la IP de sus visitantes a terceros (RGPD)?',
+    ],
     handler: async ({ url }) => quickScanResult(await scanUrl(url)),
     // Solo lee una web pública: no cambia nada y habla con el exterior (anotaciones MCP, ver docs/decisiones.md).
     annotations: { readOnlyHint: true, openWorldHint: true },
@@ -35,6 +43,11 @@ export default [
       'unknown) and how to self-host or fix it. Use it after quick_scan when the user wants the full analysis or ' +
       'the remediation steps.',
     input,
+    problems: [
+      'How do I fix or self-host the external resources that expose my visitors\' IP addresses?',
+      'Which third-party resources on my website are a high GDPR risk, and which provider is behind each one?',
+      'I need a GDPR report of the external assets of my site for my developer or my data protection officer.',
+    ],
     handler: async ({ url }) => fullReport(await scanUrl(url)),
     preview: async ({ url }) => previewText(await scanUrl(url)),
     annotations: { readOnlyHint: true, openWorldHint: true },

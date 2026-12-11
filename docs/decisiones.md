@@ -752,3 +752,66 @@ Formato: fecha · decisión · fuente consultada (URL).
   categorías): listo para enviar, con el aviso de repositorio compartido (la URL sería `cognesian/ax-deploy`).
   **No conviene enviarlo hasta el paso 3.7**, con el repositorio propio `cognesian/rgpd-asset-check`: AllMCPs pide una
   sola alta por servidor.
+
+### Paso 3.6 · Documentación por intención y `llms-full.txt` (§12.5)
+
+- 2026-12-11 · **Visto bueno de Armando al paso 3.5** (commit `ca24358`). El alta real en AllMCPs se envía en el
+  paso 3.7, cuando cada demo tenga su repositorio propio.
+- 2026-12-11 · **llms.txt: propuesta v2.1** («November 2026»; la v2 es de agosto de 2026). Orden: H1 con el nombre
+  (lo único obligatorio), cita con el resumen, línea opcional `Base URL:`, bloques de detalle (párrafos, listas,
+  código y subtítulos **H3 o menores**; «H1 and H2 are reserved») y secciones H2 con listas de archivos
+  `- [nombre](url): notas`, con URL absoluta o **relativa** (al `Base URL:` o a la URL desde la que se leyó el
+  llms.txt). La v2.1 **quitó la sección `## Optional`** y la v2 sacó de la propuesta la herramienta de expansión de
+  contexto (`llms_txt2ctx`): los agentes leen el llms.txt y siguen sus enlaces. Lo que ya generábamos (H1, cita y H3)
+  sigue siendo válido; se añade al final una H2 `## Docs` con enlaces relativos a `llms-full.txt`, `README.md` y la
+  skill, que funcionan desde cualquier sitio que sirva el paquete npm entero. Sin `Base URL:`: no sabemos dónde se
+  servirá · https://llmstxt.org/ · https://llmstxt.org/index.md · https://llmstxt.org/changes.html
+- 2026-12-11 · **`llms-full.txt` NO es parte de la propuesta oficial** (ni la página ni sus cambios lo mencionan).
+  Es una convención de facto; la única documentada que encontré es la de Mintlify: un archivo con toda la
+  documentación en Markdown «as context for AI tools», servido en `/llms-full.txt`; si se escribe a mano, solo exige
+  un H1 con el nombre. Se genera igualmente (lo pide el §12.5 y no cuesta nada mantenerlo): H1, cita y H2 libres
+  (Overview, Problems it solves, Install, Tools con el **esquema JSON** de entrada de cada herramienta, Responses con
+  el formato exacto de éxito, error y `PAYMENT_REQUIRED`, y Paid tools). El ejemplo de `PAYMENT_REQUIRED` sale del
+  propio `PolarAdapter`, así que el texto coincide con lo que devuelve el servidor. Si Armando prefiere no generar un
+  archivo sin estándar oficial, basta con quitarlo de `build` · https://mintlify.com/docs/ai/llmstxt (sin fecha) ·
+  no se pudo leer el `llms-full.txt` de Anthropic (más de 10 MB) ni el README del repositorio
+  `AnswerDotAI/llms-txt` (la copia en bruto apunta a un archivo que da 404).
+- 2026-12-11 · **Claude Code, sintaxis verificada** en https://code.claude.com/docs/en/mcp.md (sin fecha visible):
+  `claude mcp add [options] <name> -- <command> [args...]`; las opciones (`--transport`, `--env`, `--scope`) van
+  antes del nombre y de `--`. **`--env` no puede ir justo antes del nombre** (lo leería como otra pareja
+  `KEY=value`): se genera `claude mcp add --env AX_LICENSE_KEY=<your-license-key> --transport stdio <bin> -- npx -y
+  <paquete>`. Ámbitos: `local` (por defecto, solo este proyecto), `project` (`.mcp.json`, compartido) y `user` (todos
+  tus proyectos): se documentan el de por defecto y `--scope user`. Comprobar: `claude mcp list` (estado de conexión)
+  y `/mcp` dentro de la sesión. La documentación no dice si hace falta una sesión nueva tras añadir un servidor: se
+  mantiene nuestro aviso (`NEW_SESSION_NOTE`), que sale de la prueba real del 2026-12-06. No dice nada de `cmd /c`
+  en Windows: no se añade. Otros clientes: el bloque `mcpServers` de siempre (con y sin `env`); Cursor, VS Code,
+  Codex y demás tienen cada uno su formato y no se han verificado, así que no se generan.
+- 2026-12-11 · **Agent Skills** (https://agentskills.io/specification, sin fecha): `description` de 1 a 1024
+  caracteres, «Should describe both what the skill does and when to use it» y debe incluir palabras clave de las
+  tareas. Es lo único que el agente carga de todas las skills al empezar.
+- 2026-12-11 · **Campo nuevo `problems` en `defineTool()`** (no en `ax.config.json`), propuesto para el visto bueno
+  de Armando: lista opcional de 1 a 10 frases de una línea (máx. 200 caracteres, sin repetir) con los problemas que
+  resuelve la herramienta, escritos como los diría o buscaría quien la necesita. Por qué:
+  1. **El constructor declara, no adivinamos** (§3.3, y AX-Deploy no llama a ningún LLM, §3.2): solo él sabe con qué
+     palabras buscan su herramienta sus usuarios; la descripción dice qué hace, no cómo se busca.
+  2. **Por herramienta y no por servidor**: la gratis y la de pago resuelven problemas distintos y la documentación
+     tiene que llevar de cada problema a su herramienta (y a su precio). En `ax.config.json` se perdería esa relación;
+     los problemas del servidor son la suma de los de sus herramientas.
+  3. Opcional y compatible: sin `problems`, el índice usa la primera frase de la descripción.
+  Los límites (una línea, 200 caracteres, máx. 10) son para que quepan en listas de Markdown y en la `description`
+  de 1024 caracteres de SKILL.md.
+- 2026-12-11 · **Qué genera `build` ahora:**
+  - **README.md:** descripción → «What it solves» (cada problema → herramienta, nivel y precio) → «Install»
+    (Claude Code: proyecto, `--scope user` y con licencia; `claude mcp list` y `/mcp`; aviso de sesión nueva;
+    preguntas de ejemplo; `mcpServers` con y sin licencia; qué hace `npx -y <paquete>` por sí solo) → herramientas →
+    pago → recibo → «For AI agents».
+  - **SKILL.md:** la `description` del frontmatter lleva los problemas enteros que quepan en 1024 caracteres (nunca
+    uno cortado a medias) sin perder herramientas ni precio; el cuerpo empieza por «When to use» (problema →
+    herramienta).
+  - **llms.txt:** instalación en Claude Code y «Problems it solves» (H3) antes de las herramientas y, al final, la H2
+    `## Docs`.
+  - **llms-full.txt** (nuevo, dentro del paquete npm: añadido a `files`): todo lo anterior más el esquema JSON de
+    entrada, las anotaciones MCP explicadas en palabras («hints declared by the author») y las respuestas exactas.
+  - La descripción MCP de cada herramienta (lo que ve el agente en `tools/list`) **no cambia** en este paso.
+- 2026-12-11 · Demo `rgpd-asset-check`: 5 problemas para `quick_scan` (uno en español) y 3 para `full_report`. En la
+  `description` de su SKILL.md caben 7 de los 8. La plantilla de `init` incluye un ejemplo de `problems`.

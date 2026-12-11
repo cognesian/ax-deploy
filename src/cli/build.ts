@@ -8,7 +8,8 @@ import { loadConfig, type AxConfig } from '../core/config.js'
 import { assistedKits, type KitCheck } from '../generate/altas.js'
 import type { ToolInfo } from '../generate/describe.js'
 import { ALTAS_DIR, GLAMA_JSON_FILE, glamaKit, type GlamaCheck } from '../generate/glama.js'
-import { llmsTxt } from '../generate/llms-txt.js'
+import { llmsFullTxt } from '../generate/llms-full.js'
+import { LLMS_FULL_FILE, llmsTxt } from '../generate/llms-txt.js'
 import { noticesText, packageRootsFromInputs, readPackage } from '../generate/notices.js'
 import { NOTICES_FILE, SERVER_FILE, packageJson } from '../generate/package-json.js'
 import { readmeMd } from '../generate/readme.js'
@@ -146,8 +147,8 @@ const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`
 
 /**
  * `ax-deploy build`: lee ax.config.json y ax.tools.ts y genera en la carpeta de salida un paquete npm listo para
- * `npx`: servidor MCP por stdio (un único server.js), package.json, server.json, llms.txt, SKILL.md, README.md y
- * THIRD_PARTY_NOTICES.txt con las licencias de las librerías incluidas. Además, fuera del paquete, el kit de altas en
+ * `npx`: servidor MCP por stdio (un único server.js), package.json, server.json, llms.txt, llms-full.txt, SKILL.md,
+ * README.md y THIRD_PARTY_NOTICES.txt con las licencias de las librerías incluidas. Además, fuera del paquete, el kit de altas en
  * `altas/`: Glama (glama.json y los datos del formulario), HOL Plugins, GitHub MCP Registry y mcp.so.
  */
 export async function build(opts: BuildOptions): Promise<BuildResult> {
@@ -201,6 +202,7 @@ export async function build(opts: BuildOptions): Promise<BuildResult> {
     'package.json': json(packageJson(config)),
     'server.json': json(serverJson(config, tools)),
     'llms.txt': llmsTxt(config, tools),
+    [LLMS_FULL_FILE]: llmsFullTxt(config, tools),
     'README.md': readmeMd(config, tools),
     [skillFile]: skillMd(config, tools),
     [NOTICES_FILE]: noticesText(packages, SERVER_FILE),

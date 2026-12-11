@@ -20,7 +20,7 @@ const program = new Command()
 
 program
   .command('build')
-  .description('Genera el servidor MCP, server.json, llms.txt, SKILL.md, README.md y el kit de altas en la carpeta de salida.')
+  .description('Genera el servidor MCP, server.json, llms.txt, llms-full.txt, SKILL.md, README.md y el kit de altas en la carpeta de salida.')
   .option('--cwd <carpeta>', 'carpeta del proyecto (donde está ax.config.json)', process.cwd())
   .action(async (opts: { cwd: string }) => {
     const r = await build({ cwd: opts.cwd })

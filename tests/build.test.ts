@@ -6,7 +6,9 @@ import { Ajv } from 'ajv'
 import addFormatsModule from 'ajv-formats'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { BUILD_MARKER, build, type BuildResult } from '../src/cli/build.js'
-import { testPaymentsNotice } from '../src/generate/describe.js'
+import { parseConfig } from '../src/core/config.js'
+import { testPaymentsNotice, type ToolInfo } from '../src/generate/describe.js'
+import { skillDescription } from '../src/generate/skill-md.js'
 
 const FIXTURE = join(import.meta.dirname, 'fixtures', 'demo')
 let r: BuildResult
@@ -26,6 +28,7 @@ describe('build', () => {
       'altas/glama.md',
       'altas/hol-plugins.md',
       'altas/mcp-so.md',
+      'llms-full.txt',
       'llms.txt',
       'package.json',
       'server.js',
@@ -60,6 +63,7 @@ describe('build', () => {
     expect(pkg.name).toBe(sj.packages[0].identifier)
     expect(pkg.version).toBe(sj.packages[0].version)
     expect(pkg.bin).toEqual({ 'ax-demo-server': 'server.js' })
+    expect(pkg.files).toContain('llms-full.txt')
     expect(pkg.dependencies).toBeUndefined()
     expect(sj.packages[0].environmentVariables).toEqual([
       expect.objectContaining({ name: 'AX_LICENSE_KEY', isSecret: true, isRequired: false }),
@@ -75,13 +79,86 @@ describe('build', () => {
     expect(notices).toContain('Apache License') // SDK MCP y ax-deploy
   })
 
-  it('llms.txt sigue el formato: H1, resumen en cita y sin H2 de contenido', () => {
+  it('llms.txt sigue la propuesta v2.1: H1, cita, detalle con H3 y una sola H2 final con la lista de archivos', () => {
     const t = read('llms.txt')
     expect(t.startsWith('# AX Demo\n\n> Servidor de prueba de ax-deploy.\n')).toBe(true)
     expect(t).toContain('### quick_scan (free)')
     expect(t).toContain('- `url` (string, uri, required): Página a revisar.')
     expect(t).toContain('Example input: `{"url":"https://www.example.eu"}`')
-    expect(t).not.toMatch(/^## /m)
+    // Solo una H2 (la lista de archivos) y todo lo que va debajo son enlaces `- [nombre](url): notas`.
+    expect(t.match(/^## .*/gm)).toEqual(['## Docs'])
+    const files = t.slice(t.indexOf('## Docs\n')).split('\n').slice(1).filter(Boolean)
+    expect(files.length).toBe(3)
+    for (const l of files) expect(l).toMatch(/^- \[[^\]]+\]\([^)\s]+\)(: .+)?$/)
+    expect(t).toContain('- [Full documentation](llms-full.txt): ')
+    expect(t).toContain('- [Agent skill](skills/ax-demo-server/SKILL.md): ')
+    expect(t.match(/^# /gm)).toHaveLength(1)
+  })
+
+  it('documentación por intención: problemas → herramienta antes que las herramientas', () => {
+    const lines = [
+      '- "¿De qué dominio es esta URL?" → `quick_scan` (free)',
+      '- "Which domain does this link point to?" → `quick_scan` (free)',
+      // Sin "problems": la primera frase de su descripción, sin comillas.
+      '- Informe completo. → `full_report` (paid, 4.50 EUR, one-time, via Polar, test mode)',
+      '- Falla siempre, para probar errores. → `always_fails` (free)',
+    ].join('\n')
+    for (const f of ['README.md', 'llms.txt', 'llms-full.txt', 'skills/ax-demo-server/SKILL.md']) {
+      const t = read(f)
+      expect(t, f).toContain(lines)
+      const tools = t.indexOf('### quick_scan')
+      expect(t.indexOf(lines), f).toBeLessThan(tools)
+    }
+    const readme = read('README.md')
+    const order = ['## What it solves', '## Install', '### Claude Code', '### Other MCP clients', '### Run it with npx', '## Tools']
+    const pos = order.map((h) => readme.indexOf(`\n${h}\n`))
+    expect(pos.every((p) => p > 0)).toBe(true)
+    expect([...pos].sort((a, b) => a - b)).toEqual(pos)
+  })
+
+  it('ejemplos reales de instalación con npx (Claude Code y mcpServers)', () => {
+    const readme = read('README.md')
+    for (const cmd of [
+      'claude mcp add --transport stdio ax-demo-server -- npx -y ax-demo-server',
+      'claude mcp add --scope user --transport stdio ax-demo-server -- npx -y ax-demo-server',
+      // --env antes de --transport: si va justo antes del nombre, Claude Code lo lee como otra pareja KEY=value.
+      'claude mcp add --env AX_LICENSE_KEY=<your-license-key> --transport stdio ax-demo-server -- npx -y ax-demo-server',
+      '```bash\nnpx -y ax-demo-server\n```',
+    ]) {
+      expect(readme).toContain(cmd)
+      expect(read('llms-full.txt')).toContain(cmd)
+    }
+    expect(readme).toContain('`claude mcp list`')
+    expect(readme).toContain('start a new Claude Code session')
+    expect(readme).toContain('- "¿De qué dominio es esta URL?"\n- "Which domain does this link point to?"')
+    const blocks = [...readme.matchAll(/```json\n([\s\S]*?)\n```/g)].map((m) => JSON.parse(m[1]!))
+    expect(blocks).toContainEqual({ mcpServers: { 'ax-demo-server': { command: 'npx', args: ['-y', 'ax-demo-server'] } } })
+    expect(blocks).toContainEqual({
+      mcpServers: { 'ax-demo-server': { command: 'npx', args: ['-y', 'ax-demo-server'], env: { AX_LICENSE_KEY: '<your-license-key>' } } },
+    })
+  })
+
+  it('llms-full.txt: todo en un archivo, con esquema JSON, anotaciones y respuestas exactas', () => {
+    const t = read('llms-full.txt')
+    expect(t.startsWith('# AX Demo\n\n> Servidor de prueba de ax-deploy.\n')).toBe(true)
+    expect(t).toMatch(/DEMO WITH TEST PAYMENTS/)
+    expect(t).toContain('- Official MCP Registry: `io.github.cognesian/ax-demo-server`')
+    expect(t).toContain('### quick_scan (free)')
+    expect(t).toContain('Behavior (hints declared by the author): Read-only: it does not modify anything. It does not contact external systems.')
+    const blocks = [...t.matchAll(/```json\n([\s\S]*?)\n```/g)].map((m) => JSON.parse(m[1]!))
+    // El esquema JSON de entrada de cada herramienta, tal como lo recibe el agente.
+    expect(blocks).toContainEqual(r.tools[0]!.inputSchema)
+    const pr = blocks.find((b) => b.status === 'PAYMENT_REQUIRED')
+    expect(pr.unlock).toMatchObject({
+      provider: 'polar',
+      checkout_url: 'https://example.com/checkout/ax-demo',
+      price: { amount: 4.5, currency: 'EUR', type: 'one_time' },
+    })
+    expect(pr.unlock.instructions_for_agent).toMatch(/^Nothing was charged/)
+    expect(pr.audit_receipt).toMatchObject({ tool: 'full_report', ruleset_version: '2026.12', package_version: '1.2.3' })
+    expect(t).toContain('Calling a paid tool without a license is free and safe')
+    // Solo datos públicos.
+    expect(t).not.toMatch(/polar_(oat|pat|at)_/i)
   })
 
   it('SKILL.md tiene frontmatter válido y su carpeta se llama como la skill', () => {
@@ -89,6 +166,9 @@ describe('build', () => {
     const front = s.split('---')[1] ?? ''
     expect(front).toMatch(/^name: ax-demo-server$/m)
     expect(front).toMatch(/^description: ".+"$/m)
+    const desc = JSON.parse(/^description: (".+")$/m.exec(front)![1]!) as string
+    expect(desc).toContain('Use it when the user asks: "¿De qué dominio es esta URL?" "Which domain does this link point to?"')
+    expect(desc.length).toBeLessThanOrEqual(1024)
     expect(s).toContain('claude mcp add --transport stdio ax-demo-server -- npx -y ax-demo-server')
   })
 
@@ -170,6 +250,24 @@ describe('build', () => {
     await writeFile(join(dir, 'ax.config.json'), readFileSync(join(FIXTURE, 'ax.config.json')))
     await writeFile(join(dir, 'ax.tools.ts'), 'export default 42\n')
     await expect(build({ cwd: dir })).rejects.toThrow(/export default \[defineTool/)
+  })
+})
+
+describe('descripción de SKILL.md', () => {
+  it('mete los problemas enteros que caben, sin pasar de 1024 y sin perder herramientas ni precio', () => {
+    const config = parseConfig(JSON.parse(readFileSync(join(FIXTURE, 'ax.config.json'), 'utf8')))
+    const many = Array.from({ length: 10 }, (_, i) => `Problem number ${i} ${'x'.repeat(150)}?`)
+    const tools: ToolInfo[] = [
+      { name: 'a', tier: 'free', description: 'A.', inputSchema: {}, example: {}, problems: many },
+      { name: 'b', tier: 'paid', description: 'B.', inputSchema: {}, example: {}, problems: [many[0]!.toUpperCase()] },
+    ]
+    const d = skillDescription(config, tools)
+    expect(d.length).toBeLessThanOrEqual(1024)
+    expect(d).toContain('"Problem number 0')
+    expect(d).not.toContain('Problem number 9')
+    expect(d).toMatch(/\(tools: a, b\)\. Paid: b \(4\.50 EUR, one-time, via Polar, test mode\); .+checkout link\.$/)
+    // Ningún problema cortado a medias.
+    expect((d.match(/"/g) ?? []).length % 2).toBe(0)
   })
 })
 

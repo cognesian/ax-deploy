@@ -21,7 +21,7 @@ export function packageJson(config: AxConfig): Record<string, unknown> {
   Object.assign(out, {
     type: 'module',
     bin: { [binName(config.name)]: SERVER_FILE },
-    files: [SERVER_FILE, NOTICES_FILE, 'server.json', 'llms.txt', 'skills'],
+    files: [SERVER_FILE, NOTICES_FILE, 'server.json', 'llms.txt', 'llms-full.txt', 'skills'],
     engines: { node: '>=22.12.0' },
   })
   return out

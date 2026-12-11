@@ -9,6 +9,10 @@ import {
   testPaymentsNotice,
   type ToolInfo,
 } from './describe.js'
+import { claudeAddCommand, declaredProblems, problemIndex, problemLine } from './intent.js'
+
+/** Límite de `description` en el frontmatter (https://agentskills.io/specification). */
+export const SKILL_DESCRIPTION_MAX = 1024
 
 /**
  * Nombre de skill válido según https://agentskills.io/specification: 1–64 caracteres, minúsculas, dígitos y
@@ -30,21 +34,40 @@ function yamlString(s: string): string {
   return JSON.stringify(s)
 }
 
-/** Genera `SKILL.md` (Agent Skills): frontmatter `name` + `description` y cuerpo con el uso de cada herramienta. */
-export function skillMd(config: AxConfig, tools: readonly ToolInfo[]): string {
-  const name = skillName(config.name)
-  const toolList = tools.map((t) => t.name).join(', ')
+/**
+ * `description` del frontmatter: lo único que el agente lee de todas las skills para decidir cuál usar. La
+ * especificación pide qué hace, cuándo usarla y palabras clave de las tareas: descripción, problemas en palabras
+ * del usuario (los que quepan enteros), herramientas y precio. Lo fijo va siempre; los problemas, mientras quepan.
+ */
+export function skillDescription(config: AxConfig, tools: readonly ToolInfo[]): string {
   const paidNames = tools.filter((t) => t.tier === 'paid').map((t) => t.name)
-  const price = priceSentenceFor(config.billing)
   const short = shortPriceFor(config.billing)
-  // El precio también en la descripción de la skill: es lo que el agente lee para decidir si la usa.
   const paidNote =
     paidNames.length && short
       ? ` Paid: ${paidNames.join(', ')} (${short}); calling them without a license is free and only returns a checkout link.`
       : ''
-  const description =
-    `${config.description} Use it through the MCP server ${config.name} (tools: ${toolList}).${paidNote}`.slice(0, 1024)
-  const front = ['---', `name: ${name}`, `description: ${yamlString(description)}`]
+  const head = config.description
+  const tail = ` Use it through the MCP server ${config.name} (tools: ${tools.map((t) => t.name).join(', ')}).${paidNote}`
+  const intro = ' Use it when the user asks: '
+  const picked: string[] = []
+  for (const p of declaredProblems(tools)) {
+    const next = [...picked, `"${p}"`]
+    if ((head + intro + next.join(' ') + tail).length > SKILL_DESCRIPTION_MAX) break
+    picked.push(`"${p}"`)
+  }
+  const when = picked.length ? intro + picked.join(' ') : ''
+  return (head + when + tail).slice(0, SKILL_DESCRIPTION_MAX)
+}
+
+/**
+ * Genera `SKILL.md` (Agent Skills): frontmatter `name` + `description` y un cuerpo ordenado por el problema del
+ * usuario (§12.5): cuándo usarla, instalación y después cada herramienta.
+ */
+export function skillMd(config: AxConfig, tools: readonly ToolInfo[]): string {
+  const name = skillName(config.name)
+  const price = priceSentenceFor(config.billing)
+  const paid = tools.some((t) => t.tier === 'paid')
+  const front = ['---', `name: ${name}`, `description: ${yamlString(skillDescription(config, tools))}`]
   if (config.license) front.push(`license: ${yamlString(config.license)}`)
   front.push('---', '')
 
@@ -53,14 +76,30 @@ export function skillMd(config: AxConfig, tools: readonly ToolInfo[]): string {
     '',
     config.description,
     '',
+    '## When to use',
+    '',
+    'Use this skill when the user wants to know or fix any of these, in any words or language:',
+    '',
+    ...problemIndex(tools).map((e) => problemLine(config, e)),
+    '',
     '## Setup',
     '',
-    `This skill uses the MCP server \`${config.name}\` (stdio). In Claude Code:`,
+    `This skill uses the MCP server \`${config.name}\` (stdio, started with \`npx -y ${config.name}\`). In Claude Code:`,
     '',
     '```bash',
-    `claude mcp add --transport stdio ${binName(config.name)} -- npx -y ${config.name}`,
+    claudeAddCommand(config),
     '```',
     '',
+    ...(paid
+      ? [
+          'With a license key for the paid tools:',
+          '',
+          '```bash',
+          claudeAddCommand(config, { license: true }),
+          '```',
+          '',
+        ]
+      : []),
     NEW_SESSION_NOTE,
     '',
     '## Tools',
@@ -68,8 +107,8 @@ export function skillMd(config: AxConfig, tools: readonly ToolInfo[]): string {
   ]
   for (const t of tools) {
     body.push(`### ${t.name} (${t.tier})`, '', `Use it to: ${t.description}`, '')
-    const paid = paidNoticeFor(config.billing, t.tier)
-    if (paid) body.push(paid, '')
+    const paidNotice = paidNoticeFor(config.billing, t.tier)
+    if (paidNotice) body.push(paidNotice, '')
     const params = describeParams(t.inputSchema)
     if (params.length) body.push(...params, '')
     body.push('Example:', '', '```json', JSON.stringify(t.example), '```', '')
@@ -80,7 +119,7 @@ export function skillMd(config: AxConfig, tools: readonly ToolInfo[]): string {
     'Every response includes `audit_receipt`. Show it to the user when they need proof of what was checked.',
     '',
   )
-  if (tools.some((t) => t.tier === 'paid')) {
+  if (paid) {
     const notice = testPaymentsNotice(config.billing, tools)
     body.push(
       '## Paid tools',

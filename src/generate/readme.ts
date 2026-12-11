@@ -1,22 +1,14 @@
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
-import {
-  NEW_SESSION_NOTE,
-  binName,
-  describeParams,
-  paidNoticeFor,
-  priceSentenceFor,
-  shortPriceFor,
-  testPaymentsNotice,
-  type ToolInfo,
-} from './describe.js'
+import { describeParams, paidNoticeFor, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
+import { installLines, problemIndex, problemLine, tierLabel } from './intent.js'
 
-/** Genera el `README.md` del paquete: qué hace, cómo instalarlo y cada herramienta con su input y un ejemplo. */
+/**
+ * Genera el `README.md` del paquete, ordenado por el problema que resuelve el usuario (§12.5): qué problemas
+ * resuelve y con qué herramienta, cómo instalarlo (ejemplos reales de npx) y después cada herramienta con su input.
+ */
 export function readmeMd(config: AxConfig, tools: readonly ToolInfo[]): string {
-  const bin = binName(config.name)
   const notice = testPaymentsNotice(config.billing, tools)
   const price = priceSentenceFor(config.billing)
-  const short = shortPriceFor(config.billing)
-  const tierCell = (t: ToolInfo) => (t.tier === 'paid' && short ? `paid (${short})` : t.tier)
   const lines: string[] = [
     `# ${config.title ?? config.name}`,
     '',
@@ -25,27 +17,22 @@ export function readmeMd(config: AxConfig, tools: readonly ToolInfo[]): string {
     ...(notice ? [`> **${notice}**`, ''] : []),
     `MCP server (stdio) published on npm as \`${config.name}\` and in the Official MCP Registry as \`${config.mcpName}\`.`,
     '',
+    '## What it solves',
+    '',
+    'Ask your AI agent in your own words; it picks the right tool:',
+    '',
+    ...problemIndex(tools).map((e) => problemLine(config, e)),
+    '',
     '## Install',
     '',
-    'Claude Code:',
-    '',
-    '```bash',
-    `claude mcp add --transport stdio ${bin} -- npx -y ${config.name}`,
-    '```',
-    '',
-    NEW_SESSION_NOTE,
-    '',
-    'Other MCP clients (`mcpServers` JSON):',
-    '',
-    '```json',
-    JSON.stringify({ mcpServers: { [bin]: { command: 'npx', args: ['-y', config.name] } } }, null, 2),
-    '```',
-    '',
+    ...installLines(config, tools, '###'),
     '## Tools',
     '',
     '| Tool | Tier | What it does |',
     '|---|---|---|',
-    ...tools.map((t) => `| \`${t.name}\` | ${tierCell(t)} | ${t.description.replace(/\|/g, '\\|').replace(/\n/g, ' ')} |`),
+    ...tools.map(
+      (t) => `| \`${t.name}\` | ${tierLabel(config, t)} | ${t.description.replace(/\|/g, '\\|').replace(/\n/g, ' ')} |`,
+    ),
     '',
   ]
   for (const t of tools) {
@@ -54,7 +41,7 @@ export function readmeMd(config: AxConfig, tools: readonly ToolInfo[]): string {
     if (paid) lines.push(paid, '')
     const params = describeParams(t.inputSchema)
     if (params.length) lines.push(...params, '')
-    lines.push('```json', JSON.stringify(t.example), '```', '')
+    lines.push('Example input:', '', '```json', JSON.stringify(t.example), '```', '')
   }
   if (tools.some((t) => t.tier === 'paid')) {
     lines.push(
@@ -69,7 +56,7 @@ export function readmeMd(config: AxConfig, tools: readonly ToolInfo[]): string {
       '',
       'The license is checked with Polar\'s public license validation endpoint: no secret token is stored in',
       'this package.',
-      ''
+      '',
     )
   }
   lines.push(
@@ -77,6 +64,11 @@ export function readmeMd(config: AxConfig, tools: readonly ToolInfo[]): string {
     '',
     'Every response includes `audit_receipt`: `input_hash` (SHA-256 of the input as canonical JSON, RFC 8785),',
     '`ruleset_version`, `timestamp_utc`, `tool` and `package_version`.',
+    '',
+    '## For AI agents',
+    '',
+    '`llms.txt` (short index by problem) and `llms-full.txt` (all the documentation in one file, with the JSON',
+    'input schema of every tool and the response formats) are included in the package.',
     '',
   )
   if (config.license) lines.push('## License', '', config.license, '')

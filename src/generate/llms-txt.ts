@@ -1,9 +1,16 @@
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
 import { describeParams, paidNoticeFor, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
+import { claudeAddCommand, problemIndex, problemLine } from './intent.js'
+import { skillName } from './skill-md.js'
+
+/** Nombre del archivo con toda la documentación para agentes (§12.5). */
+export const LLMS_FULL_FILE = 'llms-full.txt'
 
 /**
- * Genera `llms.txt` (formato de https://llmstxt.org): H1 con el nombre, cita con el resumen y bloques con H3.
- * Corto y sin marketing: qué hace cada herramienta, su input y un ejemplo (§6).
+ * Genera `llms.txt` según la propuesta v2.1 de https://llmstxt.org (noviembre de 2026): H1 con el nombre, cita con
+ * el resumen, bloques de detalle (párrafos, listas, código y subtítulos H3; H1 y H2 están reservados) y, al final,
+ * una sección H2 con la lista de archivos (`- [nombre](url): notas`, con URL relativa al propio llms.txt).
+ * Ordenado por el problema que resuelve el usuario (§12.5), corto y sin marketing.
  */
 export function llmsTxt(config: AxConfig, tools: readonly ToolInfo[]): string {
   const lines: string[] = [
@@ -11,8 +18,18 @@ export function llmsTxt(config: AxConfig, tools: readonly ToolInfo[]): string {
     '',
     `> ${config.description}`,
     '',
-    `MCP server over stdio. Start it with \`npx -y ${config.name}\`. Every response includes an \`audit_receipt\`` +
-      ' (SHA-256 of the canonical input, ruleset version, UTC timestamp, tool and package version).',
+    `MCP server over stdio, started with \`npx -y ${config.name}\`. Add it to Claude Code:`,
+    '',
+    '```bash',
+    claudeAddCommand(config),
+    '```',
+    '',
+    'Every response includes an `audit_receipt` (SHA-256 of the canonical input, ruleset version, UTC timestamp,' +
+      ' tool and package version).',
+    '',
+    '### Problems it solves',
+    '',
+    ...problemIndex(tools).map((e) => problemLine(config, e)),
     '',
   ]
   for (const t of tools) {
@@ -39,5 +56,14 @@ export function llmsTxt(config: AxConfig, tools: readonly ToolInfo[]): string {
       '',
     )
   }
+  lines.push(
+    '## Docs',
+    '',
+    `- [Full documentation](${LLMS_FULL_FILE}): everything in one file: install examples, every tool with its JSON` +
+      ' input schema, response formats and paid tools',
+    '- [README](README.md): the same, for humans',
+    `- [Agent skill](skills/${skillName(config.name)}/SKILL.md): when to use this server, as an Agent Skill`,
+    '',
+  )
   return lines.join('\n')
 }

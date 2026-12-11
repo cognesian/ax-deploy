@@ -40,6 +40,23 @@ export const ToolAnnotationsSchema = z.strictObject({
 })
 export type ToolAnnotations = z.infer<typeof ToolAnnotationsSchema>
 
+/**
+ * Problemas que resuelve una herramienta, en palabras de quien la busca (§12.5). Una línea cada uno, sin repetir:
+ * van a listas de Markdown y a la descripción de SKILL.md, que tiene un límite de 1024 caracteres.
+ */
+export const ProblemsSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1, 'Un problema no puede estar vacío.')
+      .max(200, 'Cada problema, máximo 200 caracteres.')
+      .regex(/^[^\r\n]*$/, 'Cada problema, en una sola línea.'),
+  )
+  .min(1, '"problems" necesita al menos un problema (o quítalo).')
+  .max(10, 'Máximo 10 problemas por herramienta: elige los que más se buscan.')
+  .refine((a) => new Set(a.map((p) => p.toLowerCase())).size === a.length, 'Hay problemas repetidos.')
+
 /** Lo que el constructor escribe en `defineTool({...})`. */
 export interface ToolSpec<I extends ToolInputSchema = ToolInputSchema, O = unknown> {
   name: string
@@ -54,6 +71,12 @@ export interface ToolSpec<I extends ToolInputSchema = ToolInputSchema, O = unkno
   preview?: (input: z.output<I>) => Promise<string> | string
   /** Anotaciones MCP opcionales (p. ej. `{ readOnlyHint: true }` si la herramienta solo consulta). */
   annotations?: ToolAnnotations
+  /**
+   * Problemas que resuelve, escritos como los diría o buscaría quien la necesita (pregunta o síntoma), p. ej.
+   * «Does my website leak its visitors' IP addresses to third parties?». Opcional, 1–10 frases de una línea
+   * (máx. 200 caracteres). `build` ordena README, SKILL.md, llms.txt y llms-full.txt por estos problemas (§12.5).
+   */
+  problems?: readonly string[]
 }
 
 /** Herramienta ya validada por `defineTool()`. */
@@ -68,6 +91,7 @@ export const ToolMetaSchema = z.strictObject({
   tier: TierSchema,
   description: z.string().trim().min(1, 'La descripción no puede estar vacía.').max(1024),
   annotations: ToolAnnotationsSchema.optional(),
+  problems: ProblemsSchema.optional(),
 })
 
 /** Recibo de auditoría que acompaña a toda respuesta (§5). */

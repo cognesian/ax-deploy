@@ -11,6 +11,7 @@ export function defineTool<I extends ToolInputSchema, O>(spec: ToolSpec<I, O>): 
     tier: spec.tier,
     description: spec.description,
     ...(spec.annotations !== undefined ? { annotations: spec.annotations } : {}),
+    ...(spec.problems !== undefined ? { problems: spec.problems } : {}),
   })
   if (!meta.success) {
     throw new Error(`defineTool("${String(spec.name)}"): ${z.prettifyError(meta.error)}`)
@@ -25,12 +26,14 @@ export function defineTool<I extends ToolInputSchema, O>(spec: ToolSpec<I, O>): 
     if (typeof spec.preview !== 'function') throw new Error(`defineTool("${spec.name}"): "preview" debe ser una función.`)
     if (spec.tier !== 'paid') throw new Error(`defineTool("${spec.name}"): "preview" solo tiene sentido en herramientas "paid".`)
   }
-  const { annotations, ...checked } = meta.data
+  const { annotations, problems, ...checked } = meta.data
   return Object.freeze({
     ...spec,
     ...checked,
     // Copia congelada: el constructor no puede cambiar las anotaciones después de declararlas.
     ...(annotations ? { annotations: Object.freeze({ ...annotations }) } : {}),
+    // Problemas ya recortados (trim) y congelados.
+    ...(problems ? { problems: Object.freeze([...problems]) } : {}),
     kind: 'ax-tool' as const,
   })
 }

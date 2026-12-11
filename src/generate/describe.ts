@@ -2,7 +2,7 @@ import * as z from 'zod'
 import { polarOffer, type PolarBilling } from '../billing/polar.js'
 import { formatPrice, paidToolNotice, priceSentence } from '../billing/price.js'
 import { assertToolList } from '../core/define-tool.js'
-import type { Tier, ToolDefinition } from '../core/types.js'
+import type { Tier, ToolAnnotations, ToolDefinition } from '../core/types.js'
 
 /** JSON Schema (subconjunto que usamos para documentar). */
 export interface JsonSchema {
@@ -29,6 +29,10 @@ export interface ToolInfo {
   inputSchema: JsonSchema
   /** Ejemplo de entrada válido, deducido del esquema. */
   example: Record<string, unknown>
+  /** Problemas que resuelve, en palabras de quien la busca (vacío si el constructor no los declaró). */
+  problems: string[]
+  /** Anotaciones MCP declaradas por el constructor, si las hay. */
+  annotations?: ToolAnnotations
 }
 
 /** Describe las herramientas para generar la documentación. Determinista: mismo input → mismo resultado. */
@@ -43,6 +47,8 @@ export function describeTools(tools: readonly ToolDefinition[]): ToolInfo[] {
       description: t.description,
       inputSchema,
       example: isRecord(example) ? example : {},
+      problems: [...(t.problems ?? [])],
+      ...(t.annotations ? { annotations: { ...t.annotations } } : {}),
     }
   })
 }

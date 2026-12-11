@@ -19,6 +19,29 @@ npx ax-deploy doctor    # comprueba, destino por destino, qué te falta para pub
 npx ax-deploy publish   # ensayo: comprueba todo y muestra qué se publicaría (no publica nada)
 ```
 
+## Problemas que resuelven tus herramientas
+
+Agentes y personas buscan una herramienta por su problema («¿mi web filtra la IP de mis visitantes?»), no por su
+nombre. Da a cada herramienta, en `ax.tools.ts`, las preguntas o síntomas que resuelve, con las palabras de tus
+usuarios (de 1 a 10 frases de una línea, máximo 200 caracteres cada una, en cualquier idioma):
+
+```ts
+defineTool({
+  name: 'quick_scan',
+  // …
+  problems: [
+    "Does my website leak its visitors' IP addresses to third parties?",
+    '¿Mi web filtra la IP de sus visitantes a terceros (RGPD)?',
+  ],
+})
+```
+
+`build` ordena README.md, SKILL.md y llms.txt por ellos (problema → herramienta, después la instalación con
+ejemplos reales de `npx` para Claude Code y otros clientes MCP, y después cada herramienta) y genera además
+`llms-full.txt`: toda la documentación en un archivo para agentes, con el esquema JSON de entrada de cada
+herramienta y el formato exacto de las respuestas. Los problemas van también en la descripción de SKILL.md, que es lo
+que leen los agentes para elegir una skill. Sin `problems`, se usa la primera frase de la descripción.
+
 ## Herramientas de pago
 
 En `ax.config.json`, `billing` lleva los datos públicos de Polar y el **precio** (el mismo que tiene tu producto en
@@ -33,8 +56,8 @@ Polar; en la v1, solo pago único):
 }
 ```
 
-AX-Deploy añade solo, a la descripción de cada herramienta de pago (y a SKILL.md, llms.txt, README y la respuesta
-`PAYMENT_REQUIRED`), el precio, que se cobra con Polar y que **llamarla sin licencia es gratis y seguro**: solo
+AX-Deploy añade solo, a la descripción de cada herramienta de pago (y a SKILL.md, llms.txt, llms-full.txt, README y
+la respuesta `PAYMENT_REQUIRED`), el precio, que se cobra con Polar y que **llamarla sin licencia es gratis y seguro**: solo
 devuelve `PAYMENT_REQUIRED` con el enlace de compra, y la herramienta nunca cobra por sí misma. Así el agente no
 tiene que pedir permiso al usuario solo para ver el precio.
 
