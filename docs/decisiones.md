@@ -853,3 +853,30 @@ Formato: fecha · decisión · fuente consultada (URL).
     sesión de npm; avisos: mcp-publisher 1.8.21 frente a 1.8.25. No mostró ningún secreto.
 - 2026-12-11 · **Pendiente de decisión de Armando:** qué hacer con `examples/rgpd-asset-check` (no se ha borrado ni
   movido nada).
+
+### Paso 3.7b · Repositorio público, publicación y altas (§13)
+
+- 2026-12-11 · **Decisiones de Armando:**
+  - `examples/rgpd-asset-check`: **opción A**, se retira de `cognesian/ax-deploy` cuando `cognesian/rgpd-asset-check`
+    sea público.
+  - Sesión del registro (`mcp-publisher login github`): **token clásico con `read:org`**, y el comando lo ejecuta
+    Armando en la Terminal de macOS (muestra el aviso para pegar el token); el token no pasa por el agente.
+  - Se **mantiene `"private": true`** en el `package.json` de la raíz de rgpd-asset-check: no impide publicar
+    (`ax-deploy publish` publica desde `ax-dist/`, cuyo `package.json` no lo lleva) y evita que un `npm publish` en la
+    raíz suba el código fuente con el nombre del paquete.
+- 2026-12-11 · **Plan** (cada push o publicación, con el «sí» de Armando en el chat):
+  1. Armando crea el repositorio vacío y público `cognesian/rgpd-asset-check` (sin README, .gitignore ni licencia).
+  2. Remoto y primer push del repositorio local.
+  3. Push de los commits pendientes de `cognesian/ax-deploy` y `ax-deploy@0.3.0` en npm.
+  4. En rgpd-asset-check: instalar `ax-deploy@0.3.0` desde npm (genera `package-lock.json`), tests, commit y push.
+  5. `doctor`, `build` y `mcp-publisher` actualizado (1.8.21 → 1.8.25).
+  6. Armando inicia sesión en el registro con su token.
+  7. `rgpd-asset-check@0.3.0` en npm y en el Official MCP Registry.
+  8. Alta en AllMCPs (`--send`; Armando escribe el email y confirma).
+  9. Armando hace las altas de Glama, HOL Plugins, GitHub MCP Registry y mcp.so con los kits.
+  10. Retirar `examples/rgpd-asset-check` de ax-deploy (opción A).
+- 2026-12-11 · Armando ejecutó antes de tiempo, en su Terminal, el inicio de sesión del registro y `npx ax-deploy
+  publish` en rgpd-asset-check. Comprobado en fuentes públicas que **no se publicó nada**: en npm `rgpd-asset-check` y
+  `ax-deploy` siguen en 0.2.0 y en el registro oficial la última es la 0.2.0 (`publish` hace un ensayo por defecto).
+- 2026-12-11 · **Paso 2 hecho:** `cognesian/rgpd-asset-check` es público (rama `main`, GitHub reconoce Apache-2.0) con
+  el commit `edc68f2`.
