@@ -1,5 +1,7 @@
 # AX-Deploy
 
+[![AllMCPs Verified](https://allmcps.com/api/badge/rgpd-asset-check)](https://allmcps.com/mcp/rgpd-asset-check)
+
 **English** · [Español](README.es.md)
 
 Open source CLI that turns your tools into an MCP server that agents (Claude Code, Codex, Cursor…) find, use and
