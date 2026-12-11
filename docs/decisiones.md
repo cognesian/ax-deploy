@@ -514,3 +514,32 @@ Formato: fecha · decisión · fuente consultada (URL).
   Registry (activo, `isLatest`, 2026-12-08 09:46 UTC). npm: `npm login` y `npm publish` en el panel Terminal, con la
   verificación de Armando en el navegador. Registro: Armando ejecutó él mismo el comando con `read -rs` y
   `MCP_GITHUB_TOKEN` (token clásico `read:org`), que borra el token al terminar. Pendiente: revocar ese token.
+
+## Versión 0.3 · Publicar en más destinos
+
+- 2026-12-11 · **Investigación de destinos y pasarelas** (paso 1, solo lectura): 13 directorios MCP y 3 pasarelas,
+  cada dato con su fuente oficial y fecha de consulta, en `docs/destinos.md` (commit `8bba66e`).
+- 2026-12-11 · **Alcance de la v0.3** (decisión de Armando tras revisar `docs/destinos.md`), recogido en SPEC §12 y
+  plan de pasos en SPEC §13:
+  1. Comando `ax-deploy doctor`: comprueba por destino cuentas, sesiones y requisitos del constructor (incluidos repo
+     público en GitHub y licencia) y dice qué le falta, **sin leer nunca secretos**.
+  2. Glama: generar `glama.json`, comprobar licencia y README y dejar listos los datos del formulario ·
+     https://glama.ai/mcp/faq
+  3. AllMCPs: alta por su API **solo tras confirmación expresa** del constructor, porque envía su email ·
+     https://allmcps.com/docs/api
+  4. Kit de altas asistidas, que envía el constructor: PR de HOL Plugins, texto de petición para GitHub MCP Registry y
+     datos del formulario de mcp.so · https://hol.org/plugins/submit · https://github.com/github/github-mcp-server/discussions/1257 ·
+     https://mcp.so/submit
+  5. Documentación orientada a la intención del problema, con `llms-full.txt` y ejemplos reales de `npx`.
+- 2026-12-11 · **Fuera de la v0.3:** Docker MCP Catalog (exige Dockerfile y tiene ≈4.460 PR sin revisar), Apify
+  (obliga a alojar el servidor como Actor), MCP Market (solo formulario; su página de alta no se pudo leer) y Cline
+  MCP Marketplace (repo sin cambios desde 2025-06-24) · detalle y fuentes en `docs/destinos.md`.
+- 2026-12-11 · **Descartados y sacados de la SPEC:** Smithery (desde el 2026-10-31 no hay cuentas, API ni CLI; solo
+  una lista curada) · https://smithery.ai/future — y Lemon Squeezy (sin altas nuevas desde el 2026-11-16; deja de
+  cobrar el 2027-03-31, sin prórroga) · https://www.lemonsqueezy.com/blog/saying-goodbye-to-lemon-squeezy
+- 2026-12-11 · **Stripe y MercadoPago pasan a la v0.4**, que necesitará un servidor: ninguno tiene licencias propias
+  y comprobar un pago exige una clave secreta, que no puede ir en un servidor que corre en el ordenador del comprador ·
+  https://docs.stripe.com/keys · https://www.mercadopago.com.ar/developers/es/docs/your-integrations/credentials
+- 2026-12-11 · Propuestas de detalle añadidas a la SPEC al redactar el §12, pendientes del visto bueno de Armando en su
+  paso: kit en `ax-dist/altas/`; email de AllMCPs pedido en el momento, sin escribirlo en archivos ni logs; ensayo por
+  defecto también para AllMCPs; `doctor` sin cambiar nada y, en la red, solo consultas públicas sin autenticación.

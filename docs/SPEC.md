@@ -3,6 +3,9 @@
 > Fuente de verdad del proyecto desde el 2026-12-05. Sustituye a «Especificación Ejecutable AX-Deploy (Claude Code)»
 > (Gemini, dic 2026), que queda como banco de ideas para la v2. Firmado por Armando el 2026-12-05: alcance
 > recortado, repositorio propio y público, Polar como única pasarela de la v1. Nombre `ax-deploy` libre en npm.
+>
+> Actualizada el 2026-12-11 con el alcance y el plan de la **v0.3** (§12 y §13), decididos por Armando a partir de
+> la investigación de `docs/destinos.md`. La v1 (§1–§11) queda como estaba, salvo la columna derecha del §2.
 
 ## 1. Qué es
 
@@ -20,15 +23,18 @@ convierte en un producto que los agentes (Claude Code, Codex, Cursor…) **encue
 |---|---|
 | Solo TypeScript (Node 22+, ESM) | Python / `uvx` |
 | Modo local: paquete npm con `npx` (MCP por stdio) | Serverless, Docker/VPS |
-| `server.json` + Official MCP Registry | Glama, Docker MCP Catalog, mcp.so |
-| `llms.txt`, `SKILL.md`, `README.md` | `agent.json`, motores GEO de terceros |
-| `BillingAdapter` + **un** adaptador: Polar | x402, Skyfire, Crossmint, MercadoPago, Lemon Squeezy, Stripe |
+| `server.json` + Official MCP Registry | Docker MCP Catalog, Apify, MCP Market, Cline MCP Marketplace (Glama, AllMCPs, HOL Plugins, GitHub MCP Registry y mcp.so: v0.3, §12) |
+| `llms.txt`, `SKILL.md`, `README.md` | `agent.json`, motores GEO de terceros (`llms-full.txt` y documentación por intención: v0.3, §12) |
+| `BillingAdapter` + **un** adaptador: Polar | x402, Skyfire, Crossmint · Stripe y MercadoPago en la v0.4 (necesitan servidor) |
 | Recibo `audit_receipt` SHA-256 | Firma Ed25519 |
 | Secretos solo en variables de entorno del sistema | Bóveda (OneCLI u otra) |
 | Publicación con confirmación humana | Ecosystem Radar (CRON 24/7 + HITL) |
 | | Agente QA con LLM en sandbox |
 
-Nada de la columna derecha se programa en la v1, ni como esqueleto vacío.
+Nada de la columna derecha se programa en la v1, ni como esqueleto vacío. La v0.3 añade solo lo que dice el §12.
+
+Descartados (2026-12-11, ver `docs/destinos.md`): **Smithery**, que dejó de admitir publicaciones el 2026-10-31, y
+**Lemon Squeezy**, que no admite cuentas nuevas y deja de cobrar el 2027-03-31.
 
 ## 3. Reglas innegociables
 
@@ -178,3 +184,86 @@ Empieza por el Paso 0.1 y el 0.2. Antes de usar cualquier librería o formato ex
 oficial actual y anótala en docs/decisiones.md; si algo de la especificación no coincide, para y avísame.
 Al terminar 0.1 y 0.2, ejecuta npm run typecheck y npm test, enséñame el resultado y espera mi visto bueno.
 ```
+
+## 12. Versión 0.3 · Publicar en más destinos
+
+Decidido por Armando el 2026-12-11 a partir de `docs/destinos.md` (investigación con fuentes y fechas).
+
+**Objetivo:** que el servidor del constructor aparezca en más directorios de servidores MCP y que los agentes lo
+entiendan mejor, sin publicar nada sin su «sí» y sin leer nunca sus secretos.
+
+| Entra en la v0.3 | Fuera de la v0.3 | v0.4 | Descartado |
+|---|---|---|---|
+| Comando `doctor` | Docker MCP Catalog | Stripe | Smithery |
+| Glama (preparar el alta) | Apify | MercadoPago | Lemon Squeezy |
+| AllMCPs (alta por API, con confirmación) | MCP Market | (las dos necesitan un servidor nuestro con la clave secreta) | |
+| Kit de altas asistidas: HOL Plugins, GitHub MCP Registry, mcp.so | Cline MCP Marketplace | | |
+| Documentación por intención, `llms-full.txt` y ejemplos reales de `npx` | | | |
+
+MCPfinder, PulseMCP (cuando reabra sus altas) y mcp-marketplace.io leen del Official MCP Registry: no requieren
+trabajo, solo estar publicado allí (ya lo hace la v1). Exa no tiene alta: rastrea la web.
+
+### 12.1 Comando `ax-deploy doctor`
+
+Comprueba, **destino por destino**, si el constructor tiene lo necesario para publicar y le dice qué le falta y cómo
+conseguirlo. Destinos: npm, Official MCP Registry, Glama, AllMCPs, HOL Plugins, GitHub MCP Registry y mcp.so (y
+recuerda que MCPfinder, PulseMCP y mcp-marketplace.io se cubren con el registro oficial).
+
+- Requisitos que revisa: cuentas y sesiones de cada herramienta (npm, `mcp-publisher`, GitHub), **repositorio público
+  en GitHub**, **licencia** reconocida (SPDX en `package.json` y archivo LICENSE), README, `mcpName` coherente con el
+  usuario u organización de GitHub (en organizaciones el registro exige ser Owner) y versión de `mcp-publisher`.
+- **Nunca lee secretos:** como mucho comprueba que existe un archivo de sesión, sin abrirlo, o ejecuta el comando de
+  estado de cada herramienta, siempre que no muestre claves (verificarlo en su documentación antes de usarlo). No
+  escribe ni cambia nada. En la red solo hace consultas públicas sin autenticación (p. ej., si el repo es público).
+- Termina con un resumen por destino: listo / falta X (con el paso concreto para arreglarlo).
+
+### 12.2 Glama
+
+- `build` genera `glama.json` (`$schema` y `maintainers` con el usuario de GitHub del constructor) para la raíz del
+  repositorio; obligatorio si el repo es de una organización.
+- Comprueba licencia y README (requisitos de Glama).
+- Deja listos los datos del formulario «Add MCP Server» (URL del repo, nombre, descripción) y el enlace a
+  https://glama.ai/mcp/servers. El alta la hace el constructor con su sesión de Glama; Glama no tiene API de alta.
+
+### 12.3 AllMCPs
+
+- Alta por su API pública (`POST https://allmcps.com/api/v1/submit`), **solo tras confirmación expresa** del
+  constructor, porque envía su email. Antes de enviar muestra exactamente qué se manda (nombre, URL, descripción,
+  categoría y email).
+- Ensayo por defecto, como `publish`. El email se pide en el momento: no se escribe en ningún archivo ni en logs.
+- Muestra al constructor el enlace para reclamar la ficha que devuelve AllMCPs.
+
+### 12.4 Kit de altas asistidas
+
+`build` deja en `ax-dist/` (propuesta: `ax-dist/altas/`) lo necesario para que el **constructor** haga cada alta;
+AX-Deploy no envía nada de esto:
+
+- **HOL Plugins:** la línea exacta para `hashgraph-online/awesome-ai-plugins` (formato de su CONTRIBUTING.md) y los
+  pasos para abrir el pull request.
+- **GitHub MCP Registry:** el texto de la petición de alta (nombre en el registro, versión, paquete, repo, licencia y
+  descripción) y dónde enviarla.
+- **mcp.so:** los datos para su formulario y el enlace.
+
+### 12.5 Documentación orientada a la intención
+
+- `README.md`, `SKILL.md` y `llms.txt` se ordenan por **el problema que resuelve el usuario** («quiero saber si mi web
+  filtra la IP de sus visitantes»), no por el nombre de la herramienta.
+- Nuevo `llms-full.txt`: toda la documentación en un archivo para agentes (verificar la convención vigente antes).
+- Ejemplos reales de `npx`: cómo añadir el servidor a los clientes más usados (verificar la sintaxis de cada cliente
+  en su documentación oficial antes de generarla).
+
+## 13. Plan de construcción v0.3
+
+- **3.1 Verificación:** releer la documentación oficial de cada destino de §12 y de las convenciones de §12.5 y
+  anotarla en `docs/decisiones.md`. Si algo cambió desde `docs/destinos.md`, parar y avisar.
+- **3.2 `doctor`** (§12.1).
+- **3.3 Glama** (§12.2).
+- **3.4 Kit de altas asistidas** (§12.4).
+- **3.5 AllMCPs** (§12.3).
+- **3.6 Documentación por intención y `llms-full.txt`** (§12.5).
+- **3.7 Prueba final v0.3:** sobre `examples/rgpd-asset-check`, `doctor` dice qué falta sin mostrar ningún secreto;
+  `build` genera `glama.json`, el kit y `llms-full.txt`; alta en AllMCPs tras el «sí» de Armando; Armando hace a mano
+  las altas de Glama, HOL Plugins, GitHub MCP Registry y mcp.so con el kit. Publicación de la versión nueva en npm y
+  en el Official MCP Registry, pieza por pieza con su confirmación.
+
+Tras cada paso: `npm run typecheck`, `npm test`, un resumen breve y el visto bueno de Armando antes de seguir.
