@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// CLI de ax-deploy: init, build, test y publish (§4).
+// CLI de ax-deploy: init, build, test, doctor y publish (§4 y §12.1).
 import { readFileSync } from 'node:fs'
 import { relative } from 'node:path'
 import * as p from '@clack/prompts'
 import { Command } from 'commander'
 import { build } from './build.js'
+import { doctor, formatDoctorReport } from './doctor.js'
 import { runInitWizard } from './init.js'
 import { publish } from './publish.js'
 import { formatTestReport, testServer } from './test.js'
@@ -48,6 +49,14 @@ program
     const r = await testServer({ cwd: opts.cwd, withLicense: Boolean(opts.withLicense) })
     console.log(formatTestReport(r))
     if (!r.ok) process.exitCode = 1
+  })
+
+program
+  .command('doctor')
+  .description('Comprueba, destino por destino, qué te falta para publicar. No cambia nada ni lee secretos.')
+  .option('--cwd <carpeta>', 'carpeta del proyecto (donde está ax.config.json)', process.cwd())
+  .action(async (opts: { cwd: string }) => {
+    console.log(formatDoctorReport(await doctor({ cwd: opts.cwd })))
   })
 
 program

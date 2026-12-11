@@ -15,6 +15,7 @@ Necesita Node 22.12 o posterior.
 npx ax-deploy init      # asistente: crea ax.config.json y una plantilla ax.tools.ts
 npx ax-deploy build     # genera el servidor MCP y su documentación en ./ax-dist
 npx ax-deploy test      # arranca el servidor y prueba cada herramienta, el cobro y el recibo
+npx ax-deploy doctor    # comprueba, destino por destino, qué te falta para publicar (no cambia nada)
 npx ax-deploy publish   # ensayo: comprueba todo y muestra qué se publicaría (no publica nada)
 ```
 

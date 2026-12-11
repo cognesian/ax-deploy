@@ -543,3 +543,57 @@ Formato: fecha · decisión · fuente consultada (URL).
 - 2026-12-11 · Propuestas de detalle añadidas a la SPEC al redactar el §12, pendientes del visto bueno de Armando en su
   paso: kit en `ax-dist/altas/`; email de AllMCPs pedido en el momento, sin escribirlo en archivos ni logs; ensayo por
   defecto también para AllMCPs; `doctor` sin cambiar nada y, en la red, solo consultas públicas sin autenticación.
+
+### Paso 3.2 · Comando `ax-deploy doctor` (§12.1)
+
+- 2026-12-11 · **Visto bueno de Armando** a los cuatro detalles del §12: kit en `ax-dist/altas/`; email de AllMCPs
+  pedido en el momento y nunca guardado; AllMCPs en ensayo por defecto; `doctor` sin cambiar nada y, en la red, solo
+  consultas públicas sin autenticación. **El paso 3.1 se salta** (decisión de Armando): `docs/destinos.md` se
+  verificó el mismo día.
+- 2026-12-11 · **Qué hace:** recoge los datos una vez (en paralelo) y evalúa siete destinos: npm, Official MCP
+  Registry, Glama, AllMCPs, HOL Plugins, GitHub MCP Registry y mcp.so; MCPfinder, PulseMCP y mcp-marketplace.io salen
+  en una línea («leen del registro oficial»). Cada comprobación es `ok`, `warn`, `fail` o `manual` (lo hace el
+  constructor y no se puede comprobar: cuenta de Glama, email de AllMCPs, petición a GitHub…). Resumen por destino:
+  listo / listo con avisos / falta X. Código de salida 0 siempre que `ax.config.json` sea válido: es un diagnóstico;
+  `publish` es el que bloquea.
+- 2026-12-11 · **Comandos que ejecuta (solo de estado, sin shell, salida nunca impresa):** `npm whoami` (solo el
+  nombre de usuario); `mcp-publisher --version` (solo el número; comprobado en local: imprime
+  `mcp-publisher 1.8.21 (commit: Homebrew, built: …)`); `gh auth status --hostname github.com --active` (opcional; el
+  token solo se muestra con `--show-token`; de la salida solo se toma «account <usuario>»; código 1 si hay problemas
+  de sesión) · https://cli.github.com/manual/gh_auth_status · https://docs.npmjs.com/cli/v11/commands/npm-whoami
+- 2026-12-11 · **Nunca lee secretos:** de `~/.config/mcp-publisher/token.json` solo `stat` (existe y fecha de
+  modificación): si tiene menos de 5 minutos la sesión vale; si no, «caducada» (el JWT del registro dura 5 minutos,
+  ver paso 0.7). El test lo comprueba con un archivo sin permiso de lectura. No lee `.npmrc`, `.git/config` (podría
+  llevar un token en la URL del remoto) ni variables de entorno. LICENSE, README y `glama.json` solo se miran si existen.
+- 2026-12-11 · **Consultas públicas sin autenticación** (GET, sin cabecera `Authorization`, 10 s de tiempo máximo):
+  - API de GitHub: `GET /repos/{owner}/{repo}` (`private`, `archived`, `owner.type`, `license.spdx_id`),
+    `GET /users/{usuario}` (`type`: `User` u `Organization`; se omite si el repo es del mismo dueño) y
+    `GET /repos/modelcontextprotocol/registry/releases/latest` (`tag_name`, última versión de mcp-publisher). Cabeceras
+    `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2026-03-10` (la última admitida; sin ella se usa
+    2022-11-28) y `User-Agent: ax-deploy-doctor` (obligatorio; genérico, sin datos del constructor). Límite sin sesión:
+    60 consultas por hora e IP; agotado → 403/429 con `x-ratelimit-remaining: 0`, y doctor lo dice en vez de fallar ·
+    https://docs.github.com/en/rest/repos/repos#get-a-repository · https://docs.github.com/en/rest/users/users#get-a-user ·
+    https://docs.github.com/en/rest/releases/releases#get-the-latest-release ·
+    https://docs.github.com/en/rest/about-the-rest-api/api-versions ·
+    https://docs.github.com/en/rest/using-the-rest-api/getting-started-with-the-rest-api ·
+    https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
+  - Comprobado en vivo (la documentación no lo dice): un repo privado o inexistente da **404** sin sesión; una licencia
+    que GitHub no reconoce sale como `spdx_id: "NOASSERTION"` (`key: other`). GitHub detecta la licencia con Licensee
+    · https://docs.github.com/en/rest/licenses/licenses
+  - Registro de npm: `GET https://registry.npmjs.org/<paquete>` (documento completo: `dist-tags`, `versions` y
+    `maintainers`, que npm llama «informativo, no autoritativo»). Comprobado en vivo: paquete inexistente → 404
+    `{"error":"Not found"}`; con ámbito, `@ambito%2fnombre` → 200. Se usa la API directa y no `npm view`, porque `npm`
+    puede enviar el token de la sesión · https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md ·
+    https://github.com/npm/registry/blob/main/docs/responses/package-metadata.md
+  - Official MCP Registry: `GET /v0.1/servers/{mcpName}/versions/latest` (ya usado en el paso 0.7); no publicado → 404.
+- 2026-12-11 · **Reglas por destino** (de `docs/destinos.md`): mcp-publisher < 1.7.6 → falla («invalid audience»);
+  anterior a la última → aviso. Espacio de nombres de organización → recordatorio de Owner y token clásico
+  `read:org`. `glama.json` en la raíz del repo: obligatorio si el repo es de una organización, recomendado si no
+  (doctor mira la copia local; dice que hay que subirla). Licencia: `license` en `ax.config.json` (va al package.json),
+  archivo LICENSE en el proyecto o en la raíz del repo, y el `spdx_id` que detecta GitHub debe existir, no ser
+  `NOASSERTION` y coincidir. README: el de la raíz del repo (el que ven GitHub y Glama). AllMCPs: descripción de 40 a
+  220 caracteres. GitHub MCP Registry: exige estar ya en el registro oficial. `gh` es opcional (el PR de HOL también
+  se abre desde su web).
+- 2026-12-11 · Sobre `examples/rgpd-asset-check` (con red, sin sesión de npm): faltan sesión de npm y `glama.json`
+  (repo de la organización `cognesian`); avisos: mcp-publisher 1.8.21 frente a 1.8.25 y versión 0.2.0 ya publicada;
+  AllMCPs, HOL, GitHub MCP Registry y mcp.so listos a falta de los pasos manuales. No mostró ningún secreto.
