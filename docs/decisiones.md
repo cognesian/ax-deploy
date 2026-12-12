@@ -880,3 +880,48 @@ Formato: fecha · decisión · fuente consultada (URL).
   `ax-deploy` siguen en 0.2.0 y en el registro oficial la última es la 0.2.0 (`publish` hace un ensayo por defecto).
 - 2026-12-11 · **Paso 2 hecho:** `cognesian/rgpd-asset-check` es público (rama `main`, GitHub reconoce Apache-2.0) con
   el commit `edc68f2`.
+- 2026-12-11 · **Paso 3 hecho:** push de `cognesian/ax-deploy` (`e7eefb8`) y `ax-deploy@0.3.0` en npm (Armando, desde su
+  Terminal; shasum `a5487c2c…`, etiqueta `latest`).
+- 2026-12-11 · **Paso 4 hecho:** rgpd-asset-check instala `ax-deploy@0.3.0` desde `registry.npmjs.org` (misma
+  integridad que la publicada); tipos, 43 tests y `build` OK; `package-lock.json` subido (`bcfa282`).
+- 2026-12-11 · **Paso 5:** `doctor` sobre el repo: todo ✔ salvo los pasos de Armando y el aviso de `mcp-publisher`
+  1.8.21 (la última hoy es la 1.8.26; Homebrew aún ofrece la 1.8.21). Las notas de la 1.8.22 a la 1.8.26 son cambios
+  del servidor del registro (validación, moderación, administración), ninguno del cliente que impida publicar con la
+  1.8.21 · https://github.com/modelcontextprotocol/registry/releases. Sin secretos en la salida.
+- 2026-12-11 · **Pasos 6 y 7 hechos** (Armando, en su Terminal): `rgpd-asset-check@0.3.0` en npm (16:50 UTC, repo
+  `cognesian/rgpd-asset-check`) y en el Official MCP Registry (17:01 UTC, `isLatest`). La primera vez el registro no
+  se publicó: la sesión de `mcp-publisher` (5 minutos) caducó mientras npm esperaba la confirmación en el navegador;
+  se repitió el inicio de sesión y `mcp-publisher publish server.json` en `ax-dist/`. Las fichas 0.1.0–0.2.0 del
+  registro siguen apuntando a `cognesian/ax-deploy` (el registro no edita versiones publicadas).
+- 2026-12-11 · **Paso 8, ensayo de AllMCPs** (`--category legal`, solo el GET de categorías): listo para enviar, sin
+  avisos; URL `https://github.com/cognesian/rgpd-asset-check`.
+- 2026-12-11 · **Paso 8, envío real (Armando, `--send`): AllMCPs respondió 409** «Listing for "RGPD Asset Check"
+  already exists». El 409 **no está documentado** en la OpenAPI (`/api/v1/submit` solo declara 200 y 400) ni en
+  https://allmcps.com/docs/api.md. Investigado solo con GET públicos, sin credenciales:
+  - `GET /api/v1/search` (por «RGPD Asset Check», «rgpd-asset-check», «rgpd», «GDPR», «cognesian», «ax-deploy» y la
+    categoría `legal`): no aparece. La búsqueda solo devuelve fichas aprobadas.
+  - `GET /api/v1/servers/rgpd-asset-check` → 404 `not_available`: «is not currently listed in the directory
+    (pending)». **La ficha existe, con id `rgpd-asset-check`, en estado `pending`** («Awaiting review… not in search,
+    browse or the API»). `GET /api/v1/mcp/rgpd-asset-check/markdown` y https://allmcps.com/mcp/rgpd-asset-check
+    responden 200 (página con `noindex`).
+  - Datos de la ficha: nombre «RGPD Asset Check», categoría «💻 Developer Tools», repositorio
+    **`https://github.com/cognesian/ax-deploy`** (el README que muestra es el de AX-Deploy), descripción **antigua**
+    («DEMO (test payments only). GDPR check: …»), instalación `npx -y rgpd-asset-check`, sin reclamar. Única fecha
+    en la página: 2026-12-11T16:02:04Z («Updated Dec 11, 2026»).
+  - Origen: **no la creó AX-Deploy** (el ensayo del paso 3.5 y los tests no envían nada; nuestra alta habría ido
+    con categoría Legal, la descripción nueva y el repo `cognesian/rgpd-asset-check`). Sus datos coinciden con la
+    ficha 0.2.0 del Official MCP Registry; AllMCPs dice que la ficha está «pre-filled from public sources». No
+    verificado quién o qué la creó: la documentación pública no habla de importaciones.
+  - Ninguna ficha apunta a `github.com/cognesian/rgpd-asset-check`.
+  - **Reclamarla:** https://allmcps.com/mcp/rgpd-asset-check/claim, con sesión iniciada en AllMCPs. Métodos: insignia
+    en el README del repositorio de GitHub (da «Verified owner» y permiso de edición; el destino que comprueba hoy es
+    `https://github.com/cognesian/ax-deploy`), etiqueta `<meta>` en la portada de una web (da «Verified owner») o
+    registro DNS TXT (lo revisa su equipo). El código de verificación se genera tras iniciar sesión. No verificado
+    si, ya reclamada, se puede cambiar la URL del repositorio en la edición.
+- 2026-12-11 · **Mejora anotada (sin programar, pendiente del visto bueno de Armando):** `ax-deploy allmcps --send`
+  debe explicar un 409 en lenguaje claro: «AllMCPs ya tiene una ficha con ese nombre; no se ha enviado otra» y, sin
+  volver a enviar, buscarla con GET públicos (`/api/v1/servers/<slug del nombre>` y `/api/v1/search`), decir su
+  estado y a qué repositorio apunta, y dar el enlace `https://allmcps.com/mcp/<id>/claim` con los métodos para
+  reclamarla. `doctor` podría hacer la misma consulta antes del alta.
+- 2026-12-12 · Paso 8 cerrado: ficha de AllMCPs reclamada (Verified owner, insignia detectada).
+  La ficha de AllMCPs no permite editar el repositorio; la insignia se mantiene en ax-deploy y en rgpd-asset-check.
