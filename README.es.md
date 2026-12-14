@@ -87,7 +87,8 @@ pon cada herramienta en su propio repositorio público (`build` y `doctor` avisa
 
 ## Demostración
 
-[`examples/rgpd-asset-check`](examples/rgpd-asset-check) es una herramienta real empaquetada con AX-Deploy: comprueba
+[`rgpd-asset-check`](https://github.com/cognesian/rgpd-asset-check) es una herramienta real empaquetada con
+AX-Deploy, en su propio repositorio: comprueba
 qué dominios de terceros reciben la IP de los visitantes de una web (RGPD). Está publicada en npm como
 `rgpd-asset-check` y en el Official MCP Registry como `io.github.cognesian/rgpd-asset-check`. **Es una demo con
 pagos de prueba**: la herramienta de pago (9 USD, pago único) cobra en el sandbox de Polar, sin dinero real.

@@ -99,7 +99,8 @@ server as pending and returns a link to claim it.
 
 ## Demo
 
-[`examples/rgpd-asset-check`](examples/rgpd-asset-check) is a real tool packaged with AX-Deploy: it checks which
+[`rgpd-asset-check`](https://github.com/cognesian/rgpd-asset-check) is a real tool packaged with AX-Deploy, in its own
+repository: it checks which
 third-party domains receive the IP address of a website's visitors (GDPR). It is published on npm as
 `rgpd-asset-check` and in the Official MCP Registry as `io.github.cognesian/rgpd-asset-check`. **It is a demo with
 test payments**: the paid tool (9 USD, one-time payment) charges in the Polar sandbox, with no real money.

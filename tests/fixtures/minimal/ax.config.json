@@ -1,0 +1,19 @@
+{
+  "name": "ax-minimal-server",
+  "version": "0.0.1",
+  "description": "Cuenta las palabras de un texto.",
+  "mcpName": "io.github.cognesian/ax-minimal-server",
+  "license": "Apache-2.0",
+  "billing": {
+    "provider": "polar",
+    "organizationId": "11111111-1111-4111-8111-111111111111",
+    "checkoutUrl": "https://example.com/checkout/ax-minimal",
+    "benefitId": "22222222-2222-4222-8222-222222222222",
+    "sandbox": true,
+    "price": {
+      "amount": 5,
+      "currency": "USD",
+      "type": "one_time"
+    }
+  }
+}

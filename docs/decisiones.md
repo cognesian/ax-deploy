@@ -938,3 +938,12 @@ Formato: fecha · decisión · fuente consultada (URL).
   - `build` genera `SECURITY.md` y `.github/dependabot.yml`.
   - El kit de Glama incluye los valores del Dockerfile (Build steps y CMD arguments).
   - Explicar el 409 de AllMCPs en lenguaje claro (detalle en la mejora anotada el 2026-12-11).
+- 2026-12-14 · **Paso 10 hecho (opción A):** retirados `examples/rgpd-asset-check` y sus 4 archivos de tests
+  (`tests/rgpd-*.test.ts`). La demo vive en https://github.com/cognesian/rgpd-asset-check, que ya tenía iguales los
+  tests de análisis, descarga y Tag Manager. README, SPEC y la lista de lanzamiento apuntan allí; las entradas
+  anteriores de este documento conservan la ruta antigua porque son historial.
+- 2026-12-14 · **`build` se sigue probando de punta a punta** con un proyecto mínimo, `tests/fixtures/minimal`, sin textos
+  de la demo (`tests/build-e2e.test.ts`). Cubre lo que solo miraba `rgpd-build.test.ts`: herramientas repartidas en varios
+  archivos, `benefitId` en `server.js`, descripción en `server.json` y `package.json`, aviso de pagos de prueba, precio y
+  «llamar sin licencia es gratis» en README, `llms.txt` y `SKILL.md`, y el índice con una herramienta de pago que declara
+  `problems`.

@@ -137,13 +137,13 @@ ax-deploy/
 │   ├── core/             # types.ts (Zod), define-tool.ts, receipt.ts, config.ts
 │   ├── generate/         # mcp-server.ts, server-json.ts, llms-txt.ts, skill-md.ts, readme.ts
 │   └── billing/          # interface.ts, polar.ts
-├── examples/rgpd-asset-check/
 └── tests/
 ```
 
 ## 8. Herramienta de demostración (dogfooding)
 
-`rgpd-asset-check`, nacida de la regla `RULE_ZERO_EXTERNAL_ASSET_PING` (MASTER_00):
+`rgpd-asset-check`, nacida de la regla `RULE_ZERO_EXTERNAL_ASSET_PING` (MASTER_00). Desde la v0.3 vive en su propio
+repositorio: https://github.com/cognesian/rgpd-asset-check
 
 - `quick_scan` (gratis): dada una URL, lista los dominios externos que cargan recursos (fuentes, scripts, CDNs) y que
   por tanto reciben la IP del visitante.
@@ -160,7 +160,7 @@ Determinista, útil para cualquier web europea y primera pieza de la futura Suit
   `README.md`. Comando `build`.
 - **0.4 Cobro:** `BillingAdapter` + adaptador Polar + `PAYMENT_REQUIRED`.
 - **0.5 Comandos `init`, `test` y `publish`** (ensayo por defecto, confirmación humana para publicar).
-- **0.6 Demostración:** `examples/rgpd-asset-check` empaquetada con AX-Deploy.
+- **0.6 Demostración:** `rgpd-asset-check` empaquetada con AX-Deploy (hoy en https://github.com/cognesian/rgpd-asset-check).
 - **0.7 Prueba final** (§10).
 
 Tras cada paso: `npm run typecheck`, `npm test` y un resumen breve antes de seguir.
