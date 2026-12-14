@@ -925,3 +925,16 @@ Formato: fecha · decisión · fuente consultada (URL).
   reclamarla. `doctor` podría hacer la misma consulta antes del alta.
 - 2026-12-12 · Paso 8 cerrado: ficha de AllMCPs reclamada (Verified owner, insignia detectada).
   La ficha de AllMCPs no permite editar el repositorio; la insignia se mantiene en ax-deploy y en rgpd-asset-check.
+- 2026-12-14 · **Paso 9, Glama:** ficha aprobada y reclamada, categoría «Legal & Compliance». Dockerfile generado por
+  Glama con Build steps `["npm install -g rgpd-asset-check@0.3.0"]` y CMD arguments `["rgpd-asset-check"]`; build OK,
+  release 0.3.0 publicada, Discovery score 83 %. **Auto-Release activo: al publicar una versión nueva hay que cambiar
+  el `@0.3.0` de Build steps.**
+- 2026-12-14 · **Paso 9, HOL Plugins:** PR https://github.com/hashgraph-online/awesome-ai-plugins/pull/1879, escaneo 84
+  (mínimo 75). Faltan `SECURITY.md` y `.github/dependabot.yml` (-3 cada uno).
+- 2026-12-14 · **Paso 9, GitHub MCP Registry:** petición enviada en
+  https://github.com/github/github-mcp-server/discussions/1257.
+- 2026-12-14 · **Paso 9, mcp.so:** descartado, solo ofrece alta de pago (69 USD).
+- 2026-12-14 · **Mejoras anotadas para la v0.4 (sin programar):**
+  - `build` genera `SECURITY.md` y `.github/dependabot.yml`.
+  - El kit de Glama incluye los valores del Dockerfile (Build steps y CMD arguments).
+  - Explicar el 409 de AllMCPs en lenguaje claro (detalle en la mejora anotada el 2026-12-11).
