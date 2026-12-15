@@ -1,6 +1,13 @@
 # AX-Deploy
 
-[![AllMCPs Verified](https://allmcps.com/api/badge/rgpd-asset-check)](https://allmcps.com/mcp/rgpd-asset-check?verify=0bd055a6-c7ce-481b-98a2-2e0878def032)
+<p align="center"><img src="docs/banner.svg" width="100%" alt="AX-Deploy: turn your tools into an MCP server that AI agents find, use and pay for"></p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/ax-deploy"><img src="https://img.shields.io/npm/v/ax-deploy?labelColor=0A111F&color=4CE8FF" alt="npm version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-4CE8FF?labelColor=0A111F&color=4CE8FF" alt="License: Apache-2.0"></a>
+  <img src="https://img.shields.io/node/v/ax-deploy?labelColor=0A111F&color=4CE8FF" alt="Node version">
+  <a href="https://allmcps.com/mcp/rgpd-asset-check?verify=0bd055a6-c7ce-481b-98a2-2e0878def032"><img src="https://allmcps.com/api/badge/rgpd-asset-check" alt="AllMCPs Verified"></a>
+</p>
 
 **English** · [Español](README.es.md)
 
