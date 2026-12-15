@@ -13,17 +13,22 @@ Requires Node 22.12 or later.
 
 ## Usage
 
-**What it does.** AX-Deploy turns a builder's tools into a product that agents (Claude Code, Cursor, Codex…) find,
-use and pay for.
+**How it works.** You declare your tools in `ax.tools.ts`; AX-Deploy packages them, tests them, publishes them and
+handles payment. Nothing is made public without your confirmation.
 
 ```bash
 npx ax-deploy init      # wizard: creates ax.config.json and an ax.tools.ts template
 npx ax-deploy build     # generates the MCP server and its documentation in ./ax-dist
 npx ax-deploy test      # starts the server and tests each tool, the payment flow and the receipt
 npx ax-deploy doctor    # checks, directory by directory, what you still need to publish (changes nothing)
-npx ax-deploy allmcps --category <slug>   # dry run of the AllMCPs submission (sends nothing; add --send to submit)
+npx ax-deploy allmcps          # dry run: checks your data and shows you the AllMCPs categories
+npx ax-deploy allmcps --send   # you pick the category from a menu, give your email and your "yes", and it is sent
 npx ax-deploy publish   # dry run: checks everything and shows what would be published (publishes nothing)
 ```
+
+`--category` is optional and accepts the category's slug, label or full name (e.g. `--category legal`). Without
+`--category`, the dry run ends by marking the category ("categoría") as pending (`✖`): this is expected, it shows you
+the list so you can choose.
 
 ### What each command does
 
@@ -33,8 +38,28 @@ npx ax-deploy publish   # dry run: checks everything and shows what would be pub
 | `build` | Produces the complete package: MCP server ready for `npx`, `server.json` (official registry), `llms.txt`, `llms-full.txt`, `SKILL.md`, `README.md` and the submission kit (Glama, HOL Plugins, GitHub MCP Registry and mcp.so). |
 | `test` | Starts the server and tests the free tools, the paid tools and the receipt. |
 | `doctor` | Checks which accounts the builder has and what is still missing to publish, without touching any secret. |
-| `publish` | Publishes to npm and the Official MCP Registry. By default it is only a dry run; it publishes only with confirmation. |
-| `allmcps` | Submits the tool to AllMCPs through its API. By default it is only a dry run. |
+| `publish` | Does a dry run and asks you whether to publish; with `--confirm`, it publishes without asking (only if all checks pass). |
+| `allmcps` | Does a dry run and shows you the categories and what it would send; with `--send` you pick the category, give your email and your "yes", and it submits it. Only one submission per server is allowed. |
+
+### Step by step
+
+**The first time:**
+
+1. `init`: creates `ax.config.json` and the `ax.tools.ts` template, where you declare your tools.
+2. `build`: generates the server and its documentation in `ax-dist/`.
+3. `test`: tests the server.
+4. `doctor`: tells you which accounts and logins you are missing.
+5. `publish`: publishes to npm and the Official MCP Registry.
+6. `allmcps`: does a dry run of the AllMCPs submission; with `--send`, it submits it.
+7. Manual submissions to Glama, HOL Plugins and GitHub MCP Registry, with the guides in `ax-dist/altas/`.
+
+**Each new version:**
+
+1. Raise the version (`version`) in `ax.config.json`.
+2. `build`
+3. `test`
+4. `publish`
+5. In Glama, update the version pinned in "Build steps" (`npm install -g <package>@<version>`).
 
 ### Current limits
 

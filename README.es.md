@@ -11,17 +11,22 @@ Necesita Node 22.12 o posterior.
 
 ## Uso
 
-**Qué hace.** AX-Deploy convierte las herramientas de un constructor en un producto que los agentes (Claude Code,
-Cursor, Codex…) encuentran, usan y pagan.
+**Cómo funciona.** Declaras tus herramientas en `ax.tools.ts`; AX-Deploy las empaqueta, las prueba, las publica y
+gestiona el cobro. Nada se hace público sin tu confirmación.
 
 ```bash
 npx ax-deploy init      # asistente: crea ax.config.json y una plantilla ax.tools.ts
 npx ax-deploy build     # genera el servidor MCP y su documentación en ./ax-dist
 npx ax-deploy test      # arranca el servidor y prueba cada herramienta, el cobro y el recibo
 npx ax-deploy doctor    # comprueba, destino por destino, qué te falta para publicar (no cambia nada)
-npx ax-deploy allmcps --category <slug>   # ensayo del alta en AllMCPs (no envía nada; añade --send para enviarla)
+npx ax-deploy allmcps          # ensayo: comprueba tus datos y te enseña las categorías de AllMCPs
+npx ax-deploy allmcps --send   # eliges la categoría en un menú, das tu email y tu «sí», y se envía
 npx ax-deploy publish   # ensayo: comprueba todo y muestra qué se publicaría (no publica nada)
 ```
+
+`--category` es opcional y acepta el slug, la etiqueta o el nombre completo de la categoría (p. ej.
+`--category legal`). Sin `--category`, el ensayo termina marcando «categoría» como pendiente (`✖`): es lo esperado,
+te enseña la lista para que elijas.
 
 ### Qué hace cada comando
 
@@ -31,8 +36,28 @@ npx ax-deploy publish   # ensayo: comprueba todo y muestra qué se publicaría (
 | `build` | Fabrica el paquete completo: servidor MCP listo para `npx`, `server.json` (registro oficial), `llms.txt`, `llms-full.txt`, `SKILL.md`, `README.md` y el kit de altas (Glama, HOL Plugins, GitHub MCP Registry y mcp.so). |
 | `test` | Arranca el servidor y prueba las herramientas gratis, las de pago y el recibo. |
 | `doctor` | Revisa qué cuentas tiene el constructor y qué le falta para publicar, sin tocar ningún secreto. |
-| `publish` | Publica en npm y en el Official MCP Registry. Por defecto solo ensaya; únicamente publica con confirmación. |
-| `allmcps` | Da de alta la herramienta en AllMCPs por su API. Por defecto solo ensaya. |
+| `publish` | Ensaya y te pregunta si publicar; con `--confirm`, publica sin preguntar (solo si todas las comprobaciones pasan). |
+| `allmcps` | Ensaya y te enseña las categorías y lo que enviaría; con `--send` eliges la categoría, das tu email y tu «sí», y la envía. Solo se admite un alta por servidor. |
+
+### Paso a paso
+
+**La primera vez:**
+
+1. `init`: crea `ax.config.json` y la plantilla `ax.tools.ts`, donde declaras tus herramientas.
+2. `build`: genera el servidor y su documentación en `ax-dist/`.
+3. `test`: prueba el servidor.
+4. `doctor`: te dice qué cuentas e inicios de sesión te faltan.
+5. `publish`: publica en npm y en el Official MCP Registry.
+6. `allmcps`: ensaya el alta en AllMCPs; con `--send`, la envía.
+7. Altas manuales de Glama, HOL Plugins y GitHub MCP Registry, con las guías de `ax-dist/altas/`.
+
+**Cada versión nueva:**
+
+1. Sube la versión (`version`) en `ax.config.json`.
+2. `build`
+3. `test`
+4. `publish`
+5. En Glama, actualiza la versión fijada en «Build steps» (`npm install -g <paquete>@<versión>`).
 
 ### Límites actuales
 
@@ -107,6 +132,14 @@ nada): `hol-plugins.md` (la línea exacta y los pasos del pull request a `hashgr
 `github-mcp-registry.md` (el texto de la petición de alta y dónde publicarlo) y `mcp-so.md` (los datos del
 formulario). Cada guía lista sus requisitos comprobados sin red. Los directorios listan **el repositorio entero**:
 pon cada herramienta en su propio repositorio público (`build` y `doctor` avisan si está en una subcarpeta).
+
+### AllMCPs
+
+`ax-deploy allmcps --category <slug>` da de alta tu servidor en [AllMCPs](https://allmcps.com) por su API pública.
+Por defecto es un **ensayo**: comprueba tus datos, consulta la lista de categorías de AllMCPs y muestra exactamente
+qué se enviaría. Con `--send` (en una terminal) te pide el email de contacto en ese momento, muestra todo lo que se va
+a enviar, email incluido, y solo lo envía tras tu «sí» expreso. El email no se guarda en ningún archivo. AllMCPs deja
+la ficha pendiente y devuelve un enlace para reclamarla.
 
 ## Demostración
 
