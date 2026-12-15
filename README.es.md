@@ -135,7 +135,8 @@ pon cada herramienta en su propio repositorio público (`build` y `doctor` avisa
 
 ### AllMCPs
 
-`ax-deploy allmcps --category <slug>` da de alta tu servidor en [AllMCPs](https://allmcps.com) por su API pública.
+`ax-deploy allmcps` da de alta tu servidor en [AllMCPs](https://allmcps.com) por su API pública. La categoría se elige
+en el menú con `--send` o con `--category` (opcional).
 Por defecto es un **ensayo**: comprueba tus datos, consulta la lista de categorías de AllMCPs y muestra exactamente
 qué se enviaría. Con `--send` (en una terminal) te pide el email de contacto en ese momento, muestra todo lo que se va
 a enviar, email incluido, y solo lo envía tras tu «sí» expreso. El email no se guarda en ningún archivo. AllMCPs deja

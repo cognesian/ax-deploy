@@ -137,7 +137,8 @@ public repository (`build` and `doctor` warn if it lives in a subfolder).
 
 ### AllMCPs
 
-`ax-deploy allmcps --category <slug>` submits your server to [AllMCPs](https://allmcps.com) through its public API.
+`ax-deploy allmcps` submits your server to [AllMCPs](https://allmcps.com) through its public API. You choose the
+category from the menu with `--send` or with `--category` (optional).
 By default it is a **dry run**: it checks your data, fetches AllMCPs' category list and shows exactly what would be
 sent. With `--send` (in a terminal) it asks for your contact email at that moment, shows everything that will be sent,
 email included, and only submits after your explicit "yes". The email is never written to any file. AllMCPs lists the
