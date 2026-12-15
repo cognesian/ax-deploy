@@ -5,19 +5,42 @@
 CLI open source que convierte tus herramientas en un servidor MCP que los agentes (Claude Code, Codex, Cursor…)
 encuentran, usan y pagan.
 
-> Versión 0.2.0 (diciembre de 2026). La especificación está en [docs/SPEC.md](docs/SPEC.md).
+> Versión 0.3.0 (diciembre de 2026). La especificación está en [docs/SPEC.md](docs/SPEC.md).
 
 Necesita Node 22.12 o posterior.
 
 ## Uso
+
+**Qué hace.** AX-Deploy convierte las herramientas de un constructor en un producto que los agentes (Claude Code,
+Cursor, Codex…) encuentran, usan y pagan.
 
 ```bash
 npx ax-deploy init      # asistente: crea ax.config.json y una plantilla ax.tools.ts
 npx ax-deploy build     # genera el servidor MCP y su documentación en ./ax-dist
 npx ax-deploy test      # arranca el servidor y prueba cada herramienta, el cobro y el recibo
 npx ax-deploy doctor    # comprueba, destino por destino, qué te falta para publicar (no cambia nada)
+npx ax-deploy allmcps --category <slug>   # ensayo del alta en AllMCPs (no envía nada; añade --send para enviarla)
 npx ax-deploy publish   # ensayo: comprueba todo y muestra qué se publicaría (no publica nada)
 ```
+
+### Qué hace cada comando
+
+| Comando | Qué hace |
+|---|---|
+| `init` | Asistente que pregunta el nombre, la descripción, si habrá herramientas de pago y, en ese caso, los datos del producto de Polar. Qué herramienta es gratis y cuál de pago se marca después en `ax.tools.ts`. |
+| `build` | Fabrica el paquete completo: servidor MCP listo para `npx`, `server.json` (registro oficial), `llms.txt`, `llms-full.txt`, `SKILL.md`, `README.md` y el kit de altas (Glama, HOL Plugins, GitHub MCP Registry y mcp.so). |
+| `test` | Arranca el servidor y prueba las herramientas gratis, las de pago y el recibo. |
+| `doctor` | Revisa qué cuentas tiene el constructor y qué le falta para publicar, sin tocar ningún secreto. |
+| `publish` | Publica en npm y en el Official MCP Registry. Por defecto solo ensaya; únicamente publica con confirmación. |
+| `allmcps` | Da de alta la herramienta en AllMCPs por su API. Por defecto solo ensaya. |
+
+### Límites actuales
+
+- Solo TypeScript.
+- Solo modo local (`npx`, MCP por stdio).
+- Solo Polar para cobrar (ver [Herramientas de pago](#herramientas-de-pago)).
+- La licencia se comprueba en el ordenador del comprador: quien edite el código instalado puede saltarse la
+  comprobación.
 
 ## Problemas que resuelven tus herramientas
 

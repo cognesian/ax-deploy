@@ -7,11 +7,14 @@
 Open source CLI that turns your tools into an MCP server that agents (Claude Code, Codex, Cursor…) find, use and
 pay for.
 
-> Version 0.2.0 (December 2026). The specification (in Spanish) is in [docs/SPEC.md](docs/SPEC.md).
+> Version 0.3.0 (December 2026). The specification (in Spanish) is in [docs/SPEC.md](docs/SPEC.md).
 
 Requires Node 22.12 or later.
 
 ## Usage
+
+**What it does.** AX-Deploy turns a builder's tools into a product that agents (Claude Code, Cursor, Codex…) find,
+use and pay for.
 
 ```bash
 npx ax-deploy init      # wizard: creates ax.config.json and an ax.tools.ts template
@@ -21,6 +24,24 @@ npx ax-deploy doctor    # checks, directory by directory, what you still need to
 npx ax-deploy allmcps --category <slug>   # dry run of the AllMCPs submission (sends nothing; add --send to submit)
 npx ax-deploy publish   # dry run: checks everything and shows what would be published (publishes nothing)
 ```
+
+### What each command does
+
+| Command | What it does |
+|---|---|
+| `init` | Wizard that asks for the name, the description, whether there will be paid tools and, if so, the Polar product data. Which tool is free and which is paid is set afterwards in `ax.tools.ts`. |
+| `build` | Produces the complete package: MCP server ready for `npx`, `server.json` (official registry), `llms.txt`, `llms-full.txt`, `SKILL.md`, `README.md` and the submission kit (Glama, HOL Plugins, GitHub MCP Registry and mcp.so). |
+| `test` | Starts the server and tests the free tools, the paid tools and the receipt. |
+| `doctor` | Checks which accounts the builder has and what is still missing to publish, without touching any secret. |
+| `publish` | Publishes to npm and the Official MCP Registry. By default it is only a dry run; it publishes only with confirmation. |
+| `allmcps` | Submits the tool to AllMCPs through its API. By default it is only a dry run. |
+
+### Current limits
+
+- TypeScript only.
+- Local mode only (`npx`, MCP over stdio).
+- Polar only for payments (see [Paid tools](#paid-tools)).
+- The license is checked on the buyer's computer: anyone who edits the installed code can bypass the check.
 
 ## Problems your tools solve
 
