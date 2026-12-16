@@ -6,6 +6,9 @@
 >
 > Actualizada el 2026-12-11 con el alcance y el plan de la **v0.3** (§12 y §13), decididos por Armando a partir de
 > la investigación de `docs/destinos.md`. La v1 (§1–§11) queda como estaba, salvo la columna derecha del §2.
+>
+> Actualizada el 2026-12-16 con el alcance y el plan de la **v0.4, «Trae tu propio cobro»** (§14 y §15), decididos por
+> Armando tras la investigación de `docs/portero.md`.
 
 ## 1. Qué es
 
@@ -25,13 +28,14 @@ convierte en un producto que los agentes (Claude Code, Codex, Cursor…) **encue
 | Modo local: paquete npm con `npx` (MCP por stdio) | Serverless, Docker/VPS |
 | `server.json` + Official MCP Registry | Docker MCP Catalog, Apify, MCP Market, Cline MCP Marketplace (Glama, AllMCPs, HOL Plugins, GitHub MCP Registry y mcp.so: v0.3, §12) |
 | `llms.txt`, `SKILL.md`, `README.md` | `agent.json`, motores GEO de terceros (`llms-full.txt` y documentación por intención: v0.3, §12) |
-| `BillingAdapter` + **un** adaptador: Polar | x402, Skyfire, Crossmint · Stripe y MercadoPago en la v0.4 (necesitan servidor) |
+| `BillingAdapter` + **un** adaptador: Polar | x402, Skyfire, Crossmint · Cualquier otro cobro, con el adaptador genérico de la v0.4 (§14) |
 | Recibo `audit_receipt` SHA-256 | Firma Ed25519 |
 | Secretos solo en variables de entorno del sistema | Bóveda (OneCLI u otra) |
 | Publicación con confirmación humana | Ecosystem Radar (CRON 24/7 + HITL) |
 | | Agente QA con LLM en sandbox |
 
-Nada de la columna derecha se programa en la v1, ni como esqueleto vacío. La v0.3 añade solo lo que dice el §12.
+Nada de la columna derecha se programa en la v1, ni como esqueleto vacío. La v0.3 añade solo lo que dice el
+§12, y la v0.4, solo lo que dice el §14.
 
 Descartados (2026-12-11, ver `docs/destinos.md`): **Smithery**, que dejó de admitir publicaciones el 2026-10-31, y
 **Lemon Squeezy**, que no admite cuentas nuevas y deja de cobrar el 2027-03-31.
@@ -194,14 +198,17 @@ entiendan mejor, sin publicar nada sin su «sí» y sin leer nunca sus secretos.
 
 | Entra en la v0.3 | Fuera de la v0.3 | v0.4 | Descartado |
 |---|---|---|---|
-| Comando `doctor` | Docker MCP Catalog | Stripe | Smithery |
-| Glama (preparar el alta) | Apify | MercadoPago | Lemon Squeezy |
-| AllMCPs (alta por API, con confirmación) | MCP Market | (las dos necesitan un servidor nuestro con la clave secreta) | |
+| Comando `doctor` | Docker MCP Catalog | «Trae tu propio cobro» (§14) | Smithery |
+| Glama (preparar el alta) | Apify | | Lemon Squeezy |
+| AllMCPs (alta por API, con confirmación) | MCP Market | | |
 | Kit de altas asistidas: HOL Plugins, GitHub MCP Registry, mcp.so | Cline MCP Marketplace | | |
 | Documentación por intención, `llms-full.txt` y ejemplos reales de `npx` | | | |
 
 MCPfinder, PulseMCP (cuando reabra sus altas) y mcp-marketplace.io leen del Official MCP Registry: no requieren
 trabajo, solo estar publicado allí (ya lo hace la v1). Exa no tiene alta: rastrea la web.
+
+Corregido el 2026-12-16: la columna «v0.4» decía que Stripe y MercadoPago necesitaban «un servidor nuestro». Ya no es
+así: no habrá ningún servidor nuestro, y el cobro es del constructor (§14).
 
 ### 12.1 Comando `ax-deploy doctor`
 
@@ -267,5 +274,110 @@ AX-Deploy no envía nada de esto:
   `build` genera `glama.json`, el kit y `llms-full.txt`; alta en AllMCPs tras el «sí» de Armando; Armando hace a mano
   las altas de Glama, HOL Plugins, GitHub MCP Registry y mcp.so con el kit. Publicación de la versión nueva en npm y
   en el Official MCP Registry, pieza por pieza con su confirmación.
+
+Tras cada paso: `npm run typecheck`, `npm test`, un resumen breve y el visto bueno de Armando antes de seguir.
+
+## 14. Versión 0.4 · Trae tu propio cobro
+
+Decidido por Armando el 2026-12-16, tras la investigación de `docs/portero.md`.
+
+**Objetivo:** que el constructor cobre con la pasarela que quiera sin que AX-Deploy tenga que conocerla.
+
+**Motivo:** las pasarelas cambian sin parar, y un portero para Stripe o MercadoPago sería código nuestro en cuentas
+ajenas, imposible de actualizar.
+
+**Quién hace qué:**
+
+- **AX-Deploy guarda «la caja»:** herramientas gratis y de pago, `PAYMENT_REQUIRED` con precio y enlace de compra, y una
+  consulta de licencia.
+- **El cobro es del constructor:** da su enlace de pago y una **dirección de validación**, que responde si una licencia
+  vale. Detrás puede haber un servicio de licencias o su propia app con Stripe o MercadoPago.
+- **Cognesian no aloja nada** ni guarda claves de nadie.
+- **Polar sigue** como adaptador listo para usar y como ejemplo.
+
+| Entra en la v0.4 | Fuera de la v0.4 |
+|---|---|
+| Contrato y adaptador de cobro genéricos (§14.1 y §14.2) | Porteros para Stripe, MercadoPago o cualquier otra pasarela |
+| Guía «Trae tu propio cobro» (§14.3) | Adaptadores propios para otras pasarelas |
+| Mejoras de calidad (§14.4) | Servidores de Cognesian |
+| Vigilancia de la API de Polar (§14.5) | Guardar o pedir claves secretas del constructor |
+
+**Límite que no cambia:** la comprobación ocurre en el ordenador del comprador, y alguien con conocimientos puede editar
+`server.js` y saltársela. Pasa igual con Polar, y la guía debe decirlo.
+
+### 14.1 Contrato del adaptador genérico
+
+El contrato es el acuerdo sobre qué pregunta el servidor MCP del comprador y qué le contestan. **Se diseña en el paso 4.1
+y Armando lo aprueba antes de programar.** Requisitos:
+
+- **Datos del constructor** en `ax.config.json`: enlace de pago y URL de validación, siempre `https`, además
+  del precio, como hoy. Todos son públicos.
+- **Petición y respuesta** definidas por completo, con el **número de versión del contrato**.
+- **Encaja en `BillingAdapter`** (`src/billing/interface.ts`) sin cambiar lo que ya hace Polar. Sus tres motivos de
+  rechazo sirven tal cual: `missing` (no hay licencia), `invalid` (no vale) y `unavailable` (no se pudo preguntar).
+- **«El servicio no responde» nunca se confunde con «no ha pagado».** Solo es `invalid` si la dirección lo dice de forma
+  expresa en una respuesta válida según el contrato. Todo lo demás (sin red, tiempo agotado, error, página no encontrada
+  o respuesta que no se entiende) es `unavailable`. Es más estricto que en Polar, donde un 404 sí significa «no vale»:
+  en una dirección cualquiera, un 404 puede ser solo una URL mal escrita.
+- **Tiempo de espera y caché como en Polar** (`src/billing/polar.ts`): 10 segundos de espera; se recuerda 1 hora un
+  «vale» y 10 minutos un «no vale»; `unavailable` no se recuerda.
+- **Ningún secreto en el paquete**, ni campo de configuración donde pegarlo.
+
+Puntos que el diseño debe resolver y someter a Armando:
+
+1. **Los servicios de licencias no hablan el mismo idioma.** Dodo Payments y LicenseSeat reciben y devuelven datos con
+   formatos distintos, así que no se podrá pegar su dirección sin más. Hay que elegir: que el constructor ponga en medio
+   una pequeña traducción suya, o que la configuración permita describir el formato de cada servicio.
+2. **La licencia tiene que ser de este producto.** La respuesta pública de Dodo solo dice `valid: true` o `false`, sin
+   indicar producto ni vendedor. Usada directamente, podría aceptar una licencia comprada para otra cosa. No se ha
+   probado.
+3. **Suscripciones.** Hoy el precio solo admite pago único (`one_time`). Hay que decidir si la v0.4 sigue así.
+
+Fuentes (2026-12-16): https://docs.dodopayments.com/api-reference/licenses/validate-license ·
+https://licenseseat.com/docs/api-reference/
+
+### 14.2 Adaptador genérico
+
+- Un adaptador nuevo junto al de Polar, que cumple el contrato aprobado en §14.1.
+- `init` pregunta «¿Polar o tu propio cobro?» y pide solo los datos públicos de la opción elegida.
+- Los textos que ven el agente y el comprador (descripciones, `PAYMENT_REQUIRED`, README, `SKILL.md`, `llms.txt`,
+  `llms-full.txt`) hoy dan por hecho que se cobra con Polar: deben nombrar el cobro que se use.
+- Los proyectos que ya usan Polar siguen funcionando sin cambiar su `ax.config.json`.
+
+### 14.3 Guía «Trae tu propio cobro»
+
+A partir de `docs/portero.md`, para constructores:
+
+- Qué tiene que responder la dirección de validación, con ejemplos de cada caso.
+- **Recetas para Stripe y MercadoPago**: pasos y avisos, no código que mantengamos. Llevan fecha y enlaces a la
+  documentación oficial, porque caducan.
+- Avisos sobre **impuestos** (quién responde del IVA) y **países** donde funciona cada pasarela.
+
+### 14.4 Calidad
+
+- `build` genera `SECURITY.md` y `.github/dependabot.yml`.
+- Un test comprueba que la versión que dice el README coincide con la de `package.json`.
+- GitHub Actions ejecuta `npm test`, y el README muestra su badge.
+- El kit de Glama incluye los valores de «Build steps» y «CMD arguments», y avisa de que hay que actualizar la versión
+  fijada en cada publicación.
+- `allmcps` explica el error 409 (ya existe una ficha con ese nombre) y da el enlace para reclamarla.
+- La ayuda de `--category` dice que acepta slug, etiqueta o nombre.
+- `ax-deploy --help` muestra el logo de bloques.
+
+### 14.5 Cambios de versión de la API de Polar
+
+Polar cambia de versión de API cada trimestre; el próximo cambio es en enero de 2027. Hoy nuestro adaptador no indica
+versión, así que recibe siempre la vigente. Hay que decidir cómo vigilarlo, sabiendo que fijar una versión también tiene
+coste: duran unos 9 meses y, una vez retirada, los paquetes ya instalados dejarían de validar (`docs/portero.md`).
+
+## 15. Plan de construcción v0.4
+
+- **4.1 Contrato del adaptador genérico** (§14.1): solo diseño. No se programa nada hasta que Armando lo apruebe.
+- **4.2 Adaptador genérico e `init`** (§14.2).
+- **4.3 Guía «Trae tu propio cobro»** (§14.3).
+- **4.4 Calidad** (§14.4).
+- **4.5 Polar:** decidir cómo vigilar sus cambios de versión (§14.5).
+- **4.6 Prueba final v0.4:** los tests prueban el adaptador genérico contra un servidor de validación de prueba;
+  `rgpd-asset-check` sigue con Polar y sigue funcionando; publicación de la 0.4.0 con la confirmación de Armando.
 
 Tras cada paso: `npm run typecheck`, `npm test`, un resumen breve y el visto bueno de Armando antes de seguir.

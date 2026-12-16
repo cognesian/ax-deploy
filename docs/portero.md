@@ -1,5 +1,13 @@
 # El portero · investigación para cobrar con Stripe y MercadoPago (v0.4, paso 1)
 
+> **Decisión final (Armando, 2026-12-16): «Trae tu propio cobro».** AX-Deploy **no** va a programar porteros para Stripe
+> ni MercadoPago. El cobro es del constructor, que da su enlace de pago y una dirección de validación. El alcance y el
+> plan están en [SPEC.md](SPEC.md), §14 y §15.
+>
+> Este documento es la **base de la guía para constructores** (paso 4.3), no un plan de código nuestro. Se conserva como
+> se escribió, así que tres partes ya no están vigentes: la «opción C» como plan de AX-Deploy, el «Orden propuesto para
+> programar» del final y el apartado «Lo que ya no es exacto en la SPEC y en destinos.md», ya corregido en ambos.
+
 Fecha de consulta de todas las fuentes: **2026-12-16**. Solo investigación: no se ha programado nada, no se ha creado
 ninguna cuenta y no se ha probado ninguna API. Los precios y límites son los publicados ese día.
 

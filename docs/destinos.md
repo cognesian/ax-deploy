@@ -129,17 +129,25 @@ Fuentes: https://crawler.exa.ai/ · https://exa.ai/docs/admin/faqs.md · https:/
 La pregunta: ¿puede el servidor, que corre en el ordenador del comprador, validar la licencia **sin llevar dentro una
 clave secreta**, como hacemos con Polar (`POST /v1/customer-portal/license-keys/validate`, sin autenticación)?
 
-| Pasarela | ¿Activa? | ¿Licencias propias? | Cómo se valida | ¿Sin clave secreta desde el ordenador del comprador? | ¿Necesita servidor nuestro? | Fuente (2026-12-11) |
+Apartado corregido el 2026-12-16 con la investigación de [portero.md](portero.md), que tiene el detalle y las fuentes.
+La decisión final es «Trae tu propio cobro» (`docs/SPEC.md` §14): no habrá servidor nuestro.
+
+| Pasarela | ¿Activa? | ¿Licencias propias? | Cómo se valida | ¿Sin clave secreta desde el ordenador del comprador? | ¿Necesita un servidor del constructor? | Fuente (2026-12-11, salvo otra fecha) |
 |---|---|---|---|---|---|---|
 | **Polar** (referencia, la que usamos) | Sí | Sí | `POST https://api.polar.sh/v1/customer-portal/license-keys/validate` con `key` + `organization_id` | **Sí** | No | Ver `docs/decisiones.md`, paso 0.4 |
 | **Lemon Squeezy** | **Cierra.** Sin altas nuevas desde el 2026-11-16; deja de cobrar el **2027-03-31**, sin prórroga | Sí | License API: `POST https://api.lemonsqueezy.com/v1/licenses/validate` (`license_key`); también `activate` / `deactivate` | **Sí** (los ejemplos oficiales no llevan cabecera de autorización) | No | https://docs.lemonsqueezy.com/api/license-api · https://www.lemonsqueezy.com/blog/saying-goodbye-to-lemon-squeezy |
-| **Stripe** | Sí | **No** | No hay licencias. La clave publicable (`pk_`) no sirve para leer pagos; comprobar un pago, una suscripción o los «entitlements» exige la clave secreta (`sk_` o restringida `rk_`) | **No** | **Sí** | https://docs.stripe.com/keys · https://docs.stripe.com/billing/entitlements |
+| **Dodo Payments** | Sí | Sí | `POST /licenses/validate` con `license_key`; responde solo `valid`, sin decir de qué producto es | **Sí** | No | https://docs.dodopayments.com/api-reference/licenses/validate-license (2026-12-16) |
+| **Freemius** | Sí | Sí | Activación de la licencia por su API pública | **Sí** (al activar) | No | https://freemius.com/help/api/licenses/activate/ (2026-12-16) |
+| **Stripe** | Sí | **No** | No hay licencias. La clave publicable (`pk_`) no sirve para leer pagos; comprobar un pago, una suscripción o los «entitlements» exige la clave secreta (`sk_` o restringida `rk_`) | **No** | **Sí**, o un servicio de licencias que se conecte a su Stripe | https://docs.stripe.com/keys · https://docs.stripe.com/billing/entitlements |
 | **MercadoPago** | Sí | **No** | Comprobar un pago (`GET /v1/payments/{id}`) o una suscripción (`GET /preapproval/{id}`) exige el Access Token, que es secreto | **No** | **Sí** | https://www.mercadopago.com.ar/developers/es/docs/your-integrations/credentials · https://www.mercadopago.com.ar/developers/es/reference/payments/_payments_id/get |
 
-**Conclusión:** Polar sigue siendo la única opción viable sin servidor. Lemon Squeezy funcionaría técnicamente, pero
-no admite cuentas nuevas y cierra el 2027-03-31: **descartarlo** (habría que sacarlo de la columna «después» de la SPEC).
-Stripe y MercadoPago solo encajan con un servidor nuestro que guarde la clave secreta, es decir, con el modo
-remoto/serverless de la v2.
+**Conclusión (corregida el 2026-12-16):**
+
+- **Polar no es la única opción sin servidor.** Dodo Payments y Freemius también validan sin clave secreta.
+- **Con Stripe** hay servicios de licencias que evitan el servidor (LicenseManager y LicenseSeat), a cambio de depender
+  de un tercero. Si no, hace falta un servidor **del constructor** que guarde la clave secreta.
+- **Con MercadoPago** no se encontró ningún servicio que lo conecte directamente: hace falta un servidor del constructor.
+- **Lemon Squeezy** funcionaría técnicamente, pero no admite cuentas nuevas y cierra el 2027-03-31: **descartado**.
 
 Detalles y lo no verificado:
 
@@ -155,5 +163,14 @@ Detalles y lo no verificado:
   docs.stripe.com no se encontró ninguna función de licencias.
   Fuentes: https://docs.stripe.com/changelog/dahlia/2026-08-26/customer-session-improvements ·
   https://docs.stripe.com/api/customer_sessions/create · https://docs.stripe.com/payments/managed-payments/changelog
-- **MercadoPago:** solo se revisó la documentación de Argentina (.com.ar); no se comprobaron diferencias por país.
+- **Añadido el 2026-12-16:** con Stripe Managed Payments, Stripe es *merchant of record*: vende legalmente al comprador
+  y responde del IVA en más de 80 países. Solo para productos digitales y vendedores de 39 países: España sí,
+  Latinoamérica no. Cuesta un 3,5 % más, aparte de la tarifa de pagos. Fuentes (2026-12-16):
+  https://docs.stripe.com/payments/managed-payments · https://docs.stripe.com/payments/managed-payments/eligibility ·
+  https://stripe.com/es/pricing
+- **MercadoPago:** el 2026-12-11 solo se revisó la documentación de Argentina (.com.ar).
   Fuente: https://www.mercadopago.com.ar/developers/es/reference/subscriptions/_preapproval_id/get
+  **Añadido el 2026-12-16:** Checkout Pro tiene una API nueva, **Orders** (`POST /v1/orders`), que MercadoPago recomienda
+  priorizar sobre la anterior (Preferences). Funciona en 7 países (Argentina, Brasil, Chile, Colombia, México, Perú y
+  Uruguay); España no está. Diferencias por país en [portero.md](portero.md), apartado 4. Fuente (2026-12-16):
+  https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/create-order

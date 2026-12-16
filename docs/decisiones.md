@@ -947,3 +947,20 @@ Formato: fecha · decisión · fuente consultada (URL).
   archivos, `benefitId` en `server.js`, descripción en `server.json` y `package.json`, aviso de pagos de prueba, precio y
   «llamar sin licencia es gratis» en README, `llms.txt` y `SKILL.md`, y el índice con una herramienta de pago que declara
   `problems`.
+
+## Versión 0.4 · Trae tu propio cobro
+
+- 2026-12-16 · **No se programan porteros para Stripe ni MercadoPago. La v0.4 es «Trae tu propio cobro»** · decisión de
+  Armando. AX-Deploy guarda «la caja» (herramientas gratis y de pago, `PAYMENT_REQUIRED` con precio y enlace, y una
+  consulta de licencia). El cobro es del constructor, que da su enlace de pago y una dirección de validación. Polar se
+  queda como adaptador listo, de ejemplo. **Motivo:** las pasarelas cambian sin parar, y un portero sería código nuestro
+  en cuentas ajenas, imposible de actualizar. Sustituye a la decisión del 2026-12-11 de llevar Stripe y MercadoPago a la
+  v0.4 con un servidor, y a la opción C (portero nuestro en la cuenta del constructor). Alcance y plan: `docs/SPEC.md`
+  §14 y §15.
+- 2026-12-16 · `docs/portero.md` pasa a ser la base de una guía para constructores, no código nuestro · decisión de
+  Armando.
+- 2026-12-16 · **Detectado al preparar el §14.1 (solo lectura, sin probar):** los servicios de licencias no comparten
+  formato. Dodo recibe `license_key` y responde solo `{ "valid": true | false }`, sin producto ni vendedor; LicenseSeat
+  lleva el producto en la URL y pide una clave pública `pk_` en la cabecera. El contrato genérico tendrá que resolverlo
+  (paso 4.1) · https://docs.dodopayments.com/api-reference/licenses/validate-license ·
+  https://licenseseat.com/docs/api-reference/
