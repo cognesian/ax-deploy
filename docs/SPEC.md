@@ -290,8 +290,8 @@ ajenas, imposible de actualizar.
 
 - **AX-Deploy guarda «la caja»:** herramientas gratis y de pago, `PAYMENT_REQUIRED` con precio y enlace de compra, y una
   consulta de licencia.
-- **El cobro es del constructor:** da su enlace de pago y una **dirección de validación**, que responde si una licencia
-  vale. Detrás puede haber un servicio de licencias o su propia app con Stripe o MercadoPago.
+- **El cobro es del constructor:** da uno o varios enlaces de pago y una **dirección de validación**, que responde si una
+  licencia vale. Detrás puede haber un servicio de licencias o su propia app con Stripe o MercadoPago.
 - **Cognesian no aloja nada** ni guarda claves de nadie.
 - **Polar sigue** como adaptador listo para usar y como ejemplo.
 
@@ -301,6 +301,8 @@ ajenas, imposible de actualizar.
 | Guía «Trae tu propio cobro» (§14.3) | Adaptadores propios para otras pasarelas |
 | Mejoras de calidad (§14.4) | Servidores de Cognesian |
 | Vigilancia de la API de Polar (§14.5) | Guardar o pedir claves secretas del constructor |
+| Varias formas de pago en un producto (§14.1) | Mezclar Polar con otro cobro en el mismo producto |
+| Campo opcional `value` en `defineTool()` (§14.1) | Suscripciones (el contrato ya deja sitio para ellas) |
 
 **Límite que no cambia:** la comprobación ocurre en el ordenador del comprador, y alguien con conocimientos puede editar
 `server.js` y saltársela. Pasa igual con Polar, y la guía debe decirlo.
@@ -308,30 +310,42 @@ ajenas, imposible de actualizar.
 ### 14.1 Contrato del adaptador genérico
 
 El contrato es el acuerdo sobre qué pregunta el servidor MCP del comprador y qué le contestan. **Se diseña en el paso 4.1
-y Armando lo aprueba antes de programar.** Requisitos:
+y Armando lo aprueba antes de programar.** Diseño: [contrato-cobro.md](contrato-cobro.md). Requisitos:
 
-- **Datos del constructor** en `ax.config.json`: enlace de pago y URL de validación, siempre `https`, además
-  del precio, como hoy. Todos son públicos.
+- **Datos del constructor** en `ax.config.json`: enlaces de pago y URL de validación, siempre `https`, además
+  del precio. Todos son públicos.
+- **Varias formas de pago** (Armando, 2026-12-16): el constructor puede declarar varios enlaces de pago, cada uno con su
+  etiqueta (p. ej. «Tarjeta (Stripe), USD» y «MercadoPago, PEN»), y **una sola** dirección de validación que conoce todas
+  sus licencias. `PAYMENT_REQUIRED` muestra todas las opciones para que el usuario elija.
+- **Por qué compensa pagar** (Armando, 2026-12-16): campo opcional `value` en `defineTool()`, una o dos frases cortas del
+  constructor sobre el ahorro o la ventaja. Sale dentro de `PAYMENT_REQUIRED`, junto al precio, marcado como declaración
+  del constructor. No va en las descripciones de las herramientas, porque cuestan tokens al empezar. La guía pedirá que sea
+  verificable.
 - **Petición y respuesta** definidas por completo, con el **número de versión del contrato**.
-- **Encaja en `BillingAdapter`** (`src/billing/interface.ts`) sin cambiar lo que ya hace Polar. Sus tres motivos de
-  rechazo sirven tal cual: `missing` (no hay licencia), `invalid` (no vale) y `unavailable` (no se pudo preguntar).
+- **Encaja en `BillingAdapter`** (`src/billing/interface.ts`) sin cambiar lo que ya hace Polar, salvo el margen de
+  gracia. Sus tres motivos de rechazo sirven tal cual: `missing` (no hay licencia), `invalid` (no vale) y `unavailable`
+  (no se pudo preguntar).
 - **«El servicio no responde» nunca se confunde con «no ha pagado».** Solo es `invalid` si la dirección lo dice de forma
   expresa en una respuesta válida según el contrato. Todo lo demás (sin red, tiempo agotado, error, página no encontrada
   o respuesta que no se entiende) es `unavailable`. Es más estricto que en Polar, donde un 404 sí significa «no vale»:
   en una dirección cualquiera, un 404 puede ser solo una URL mal escrita.
 - **Tiempo de espera y caché como en Polar** (`src/billing/polar.ts`): 10 segundos de espera; se recuerda 1 hora un
   «vale» y 10 minutos un «no vale»; `unavailable` no se recuerda.
+- **Margen de gracia de 24 horas** (Armando, 2026-12-16): si una licencia ya fue confirmada como válida y después la
+  dirección no contesta (`unavailable`), la herramienta sigue funcionando hasta 24 horas desde la última confirmación. Solo
+  en memoria y solo para `unavailable`, nunca si la dirección contesta `valid: false`. Vale también para Polar: es el único
+  cambio en su comprobación.
 - **Ningún secreto en el paquete**, ni campo de configuración donde pegarlo.
 
-Puntos que el diseño debe resolver y someter a Armando:
+Puntos que estaban abiertos, resueltos por Armando el 2026-12-16:
 
-1. **Los servicios de licencias no hablan el mismo idioma.** Dodo Payments y LicenseSeat reciben y devuelven datos con
-   formatos distintos, así que no se podrá pegar su dirección sin más. Hay que elegir: que el constructor ponga en medio
-   una pequeña traducción suya, o que la configuración permita describir el formato de cada servicio.
-2. **La licencia tiene que ser de este producto.** La respuesta pública de Dodo solo dice `valid: true` o `false`, sin
-   indicar producto ni vendedor. Usada directamente, podría aceptar una licencia comprada para otra cosa. No se ha
-   probado.
-3. **Suscripciones.** Hoy el precio solo admite pago único (`one_time`). Hay que decidir si la v0.4 sigue así.
+1. **Los servicios de licencias no hablan el mismo idioma.** Habrá un solo formato, el de AX-Deploy. Quien use Dodo,
+   LicenseSeat u otro pone en medio una pequeña traducción suya; la guía (§14.3) le da la receta. La configuración no
+   describe formatos de terceros.
+2. **La licencia tiene que ser de este producto.** La respuesta dice para qué producto vale; si no es el del paquete, es
+   `invalid`. Equivale al `benefitId` de Polar.
+3. **Suscripciones.** La v0.4 sigue solo con pago único, pero el contrato incluye un «válida hasta» opcional para que
+   lleguen después sin romperlo.
 
 Fuentes (2026-12-16): https://docs.dodopayments.com/api-reference/licenses/validate-license ·
 https://licenseseat.com/docs/api-reference/
@@ -373,7 +387,7 @@ coste: duran unos 9 meses y, una vez retirada, los paquetes ya instalados dejar�
 ## 15. Plan de construcción v0.4
 
 - **4.1 Contrato del adaptador genérico** (§14.1): solo diseño. No se programa nada hasta que Armando lo apruebe.
-- **4.2 Adaptador genérico e `init`** (§14.2).
+- **4.2 Adaptador genérico e `init`** (§14.2), y margen de gracia también en Polar (§14.1).
 - **4.3 Guía «Trae tu propio cobro»** (§14.3).
 - **4.4 Calidad** (§14.4).
 - **4.5 Polar:** decidir cómo vigilar sus cambios de versión (§14.5).

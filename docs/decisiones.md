@@ -964,3 +964,38 @@ Formato: fecha · decisión · fuente consultada (URL).
   lleva el producto en la URL y pide una clave pública `pk_` en la cabecera. El contrato genérico tendrá que resolverlo
   (paso 4.1) · https://docs.dodopayments.com/api-reference/licenses/validate-license ·
   https://licenseseat.com/docs/api-reference/
+
+### Paso 4.1 · Contrato del adaptador genérico (§14.1), solo diseño
+
+- 2026-12-16 · **Respuestas a las preguntas abiertas del §14.1** · decisión de Armando:
+  - Un solo formato, el de AX-Deploy. Quien use otro servicio pone en medio su propia traducción; la configuración no
+    describe formatos de terceros.
+  - La respuesta dice para qué producto vale la licencia; si no es el del paquete, es `invalid` (como `benefitId`).
+  - La v0.4 sigue solo con pago único; el contrato incluye un «válida hasta» opcional para las suscripciones futuras.
+- 2026-12-16 · **Varias formas de pago** · decisión de Armando. El constructor puede declarar varios enlaces de pago, cada
+  uno con su etiqueta, y una sola dirección de validación que conoce todas sus licencias. `PAYMENT_REQUIRED` las muestra
+  todas. Mezclar Polar con otro cobro en el mismo producto queda fuera de la v0.4.
+- 2026-12-16 · **Por qué compensa pagar: campo opcional `value` en `defineTool()`** · decisión de Armando. Una o dos frases
+  del constructor, con límite corto, dentro de `PAYMENT_REQUIRED`, junto al precio y marcadas como declaración suya. No va
+  en las descripciones, que cuestan tokens al empezar. La guía pedirá que sea verificable.
+- 2026-12-16 · **Margen de gracia de 24 horas** · decisión de Armando. Si una licencia ya fue confirmada como válida y
+  después la dirección no contesta (`unavailable`), la herramienta sigue funcionando hasta 24 horas desde la última
+  confirmación. Solo en memoria, solo para `unavailable` y nunca si la dirección contesta `valid: false`. Vale también para
+  Polar, así que `polar.ts` cambiará en el paso 4.2. Precisiones del diseño: un `invalid` borra la confirmación anterior, y
+  la gracia no pasa de la fecha de caducidad de la licencia.
+- 2026-12-16 · **Contrato de `docs/contrato-cobro.md` aprobado por Armando**, incluidas las propuestas del diseño: la petición no dice el producto (así una traducción no puede repetirlo sin comprobarlo); el precio va
+  en cada forma de pago; máximo 5 formas de pago; etiquetas de hasta 60 caracteres y `value` de hasta 200; respuesta sin texto libre; `sandbox` opcional; no se siguen
+  redirecciones; un «vale» no se recuerda más allá de su fecha de caducidad.
+- 2026-12-16 · **Consultado para el diseño:**
+  - Dodo: la validación pública solo devuelve `valid`. Las consultas que dan `product_id` exigen clave y están marcadas
+    como obsoletas · https://docs.dodopayments.com/api-reference/licenses/validate-license ·
+    https://docs.dodopayments.com/api-reference/licenses/get-license-key.md ·
+    https://docs.dodopayments.com/api-reference/licenses/list-license-keys.md
+  - LicenseSeat: el producto va en la URL y la clave pública en la cabecera. No se pudo leer el esquema completo de la
+    respuesta · https://licenseseat.com/docs/api-reference/
+  - Polar: prohíbe prácticas engañosas y exige información exacta del producto. No encontramos una regla específica sobre
+    promesas de ahorro. El tramo final de los términos no se leyó entero ·
+    https://polar.sh/docs/merchant-of-record/acceptable-use · https://polar.sh/legal/master-services-terms
+  - RFC 3339, §5.6: la fecha con hora exige zona horaria · https://www.rfc-editor.org/rfc/rfc3339
+  - `fetch` con `redirect: "error"` · https://developer.mozilla.org/en-US/docs/Web/API/RequestInit · comprobado en Node
+    24.13.1: por defecto, una redirección 307 o 308 reenvía la licencia a la dirección nueva; con `"error"`, no.
