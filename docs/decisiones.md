@@ -1053,3 +1053,69 @@ Formato: fecha · decisión · fuente consultada (URL).
   qué revisar. Nunca enseña la licencia. Con Polar, sus mensajes no cambian.
 - 2026-12-17 · **El `https` en la prueba de punta a punta:** `tests/fixtures/validation-fetch.mjs` se carga desde fuera en el
   `server.js` generado y desvía la dirección al servidor local. El producto sigue sin admitir `http`.
+
+### Paso 4.2c · «Listo para agentes»: instalación por cliente, prompt y qué hacer en cada estado
+
+- 2026-12-17 · **Alcance** · decisión de Armando, inspirado en la guía de conexión de Nubank para IAs: instalación por
+  cliente, «Prompt para tu agente» y qué hacer en cada estado, con Polar y con cobro propio, y lo mismo en los README de
+  AX-Deploy.
+- 2026-12-17 · **Cómo se añade un servidor MCP local (npx, stdio) en cada cliente.** Leído en la documentación oficial.
+  Ninguna de estas páginas lleva fecha visible:
+  - **Claude Code:** `claude mcp add --transport stdio <nombre> -- npx -y <paquete>`, con `--env CLAVE=valor` antes de
+    `--transport` · https://code.claude.com/docs/en/mcp.md. **Probado** hoy con la versión 2.1.334, en una configuración
+    aparte y con `rgpd-asset-check`: conecta. Si el servidor ya está añadido, volver a añadirlo con la licencia **falla**
+    («already exists in local config»): antes hay que quitarlo con `claude mcp remove <nombre>`.
+  - **Claude Desktop:** bloque `mcpServers` (`command`, `args`, `env`) en `claude_desktop_config.json`: macOS
+    `~/Library/Application Support/Claude/`, Windows `%APPDATA%\Claude\`, Linux `~/.config/Claude/`. Hay que cerrar la app
+    del todo y volver a abrirla · https://modelcontextprotocol.io/docs/develop/connect-local-servers
+  - **Codex:** `codex mcp add <nombre> --env CLAVE=valor -- npx -y <paquete>` (aquí `--env` va **después** del nombre).
+    Se guarda en `~/.codex/config.toml`, que comparten Codex CLI, la extensión para editores y **la app de escritorio de
+    ChatGPT** · https://developers.openai.com/codex/mcp, que redirige a https://learn.chatgpt.com/docs/extend/mcp
+  - **Cursor:** bloque `mcpServers` en `~/.cursor/mcp.json` (todos los proyectos) o `.cursor/mcp.json`. La tabla de campos
+    marca `type: "stdio"` como obligatorio, aunque sus propios ejemplos no lo llevan: se pone. `cursor.com/docs` redirige
+    ahora a la documentación de Grok Build, que mantiene esos archivos ·
+    https://docs.grok.com/build/agents-window/mcp
+  - **VS Code (GitHub Copilot):** bloque `mcpServers` con `type` y `tools: ["*"]` en `~/.copilot/mcp-config.json` (todos)
+    o `.mcp.json` en la raíz del proyecto. `.vscode/mcp.json` (clave `servers`) y `code --add-mcp` son del modo antiguo,
+    que desaparece en febrero de 2027: no se generan ·
+    https://code.visualstudio.com/docs/agents/reference/mcp-configuration
+  - **Windsurf se llama Devin Desktop** desde el 2026-06-02 · https://docs.devin.ai/desktop/devin-desktop-faq. Bloque
+    `mcpServers` en `~/.config/devin/mcp_config.json` (Windows: `%APPDATA%\devin\mcp_config.json`) ·
+    https://docs.devin.ai/desktop/devin-local/customizations · https://docs.devin.ai/cli/extensibility/mcp/configuration.
+    Sin verificar: las versiones de Windsurf anteriores al cambio de nombre.
+  - **ChatGPT en la web:** solo servidores remotos («ChatGPT connects to remote MCP servers») ·
+    https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt. Su túnel (Secure MCP Tunnel) es
+    otra conexión remota, para empresas: no lo recomendamos a compradores.
+  - **App de Gemini:** su ayuda solo describe añadir servidores por dirección (URL); no menciona los locales ·
+    https://support.google.com/gemini/answer/17209137
+  - **Gemini CLI** (producto distinto) sí admite locales: bloque `mcpServers` en `~/.gemini/settings.json`. Se genera el
+    bloque y no `gemini mcp add`, porque la página no tiene ningún ejemplo con `npx -y`. Avisa de que, para las cuentas
+    gratuitas y de Google One, lo sustituyó Antigravity CLI el 2026-06-18; este último está sin verificar ·
+    https://geminicli.com/docs/tools/mcp-server/
+- 2026-12-17 · **Solo Claude Code se marca como probado,** y el texto dice con qué: un paquete real hecho con AX-Deploy. El
+  resto dice «según su documentación oficial», con enlace y fecha, y «sin probar».
+- 2026-12-17 · **`src/generate/install.ts`:** una sola lista de clientes para todos los textos. Para
+  marcar otro cliente como probado basta cambiar ahí su línea.
+- 2026-12-17 · **El prompt va en README y `llms-full.txt`, no en `SKILL.md`:** lo pega una persona, y `SKILL.md` lo lee el
+  agente. Sus protecciones de instalación, licencia y compra sí están en `SKILL.md`, en «What to do in each state».
+- 2026-12-17 · **`SKILL.md` por debajo de 4.500 caracteres** · decisión de Armando: el agente lo lee en cada uso, y esos
+  tokens los paga el usuario. La instalación queda en una frase que nombra los clientes y remite al README del paquete
+  (`npm view <paquete> readme`) y a `llms-full.txt`, sin comandos ni bloques. Los estados van enteros. «Paid tools» ya no
+  repite lo que dicen los estados. Un test vigila el límite con un paquete de dos herramientas; con más herramientas o
+  textos más largos, crece.
+- 2026-12-17 · **Comprobar el paquete antes de instalar:** `npm view <paquete> name mcpName repository.url`. Comprobado con
+  `rgpd-asset-check`: npm devuelve los tres datos, y `npm view <paquete> readme` da las instrucciones.
+- 2026-12-17 · **Los estados se reconocen por lo que devuelve el servidor, no por suposiciones.** «Sin licencia» y «licencia
+  que no vale» comparten `PAYMENT_REQUIRED`; las distingue la primera frase de `instructions_for_agent`. Las dos frases que
+  busca el agente son constantes de `src/billing/responses.ts`, las mismas que usa el servidor. Los textos del servidor no
+  cambian.
+- 2026-12-17 · **Fotos de Polar repetidas a propósito** · con el «sí» de Armando, tras revisar las diferencias. Cambian
+  README, `SKILL.md` y `llms-full.txt`; siguen igual `llms.txt`, la petición a GitHub MCP Registry, las descripciones y
+  `PAYMENT_REQUIRED`.
+- 2026-12-17 · **`ax-deploy` no es un servidor MCP,** sino un programa de terminal: no se «añade» a un cliente. En sus README,
+  la tabla por cliente dice quién puede ejecutarlo. Que el agente ejecuta comandos, según:
+  https://learn.chatgpt.com/docs/codex/cli · https://docs.grok.com/build/agents-window/agent/tools/terminal ·
+  https://code.visualstudio.com/docs/agents/run/tools · https://docs.devin.ai/desktop/devin-local/overview ·
+  https://code.claude.com/docs/en/desktop (pestaña Code de Claude Desktop).
+- 2026-12-17 · **`npx ax-deploy test` ejecuta de verdad las herramientas gratis** con una entrada de ejemplo. El prompt pide
+  al agente que avise antes si alguna envía, borra o cambia algo.

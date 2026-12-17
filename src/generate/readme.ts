@@ -1,6 +1,7 @@
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
 import { buyLines, describeParams, paidNoticeFor, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
-import { installLines, problemIndex, problemLine, tierLabel } from './intent.js'
+import { installLines } from './install.js'
+import { problemIndex, problemLine, tierLabel } from './intent.js'
 
 /**
  * Genera el `README.md` del paquete, ordenado por el problema que resuelve el usuario (§12.5): qué problemas

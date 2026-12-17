@@ -110,13 +110,13 @@ describe('build', () => {
       expect(t.indexOf(lines), f).toBeLessThan(tools)
     }
     const readme = read('README.md')
-    const order = ['## What it solves', '## Install', '### Claude Code', '### Other MCP clients', '### Run it with npx', '## Tools']
+    const order = ['## What it solves', '## Install', '### Claude Code', '### Claude Desktop', '### Prompt for your agent', '### Run it with npx', '## Tools']
     const pos = order.map((h) => readme.indexOf(`\n${h}\n`))
     expect(pos.every((p) => p > 0)).toBe(true)
     expect([...pos].sort((a, b) => a - b)).toEqual(pos)
   })
 
-  it('ejemplos reales de instalación con npx (Claude Code y mcpServers)', () => {
+  it('ejemplos reales de instalación con npx (los demás clientes, en install.test.ts)', () => {
     const readme = read('README.md')
     for (const cmd of [
       'claude mcp add --transport stdio ax-demo-server -- npx -y ax-demo-server',
@@ -169,7 +169,7 @@ describe('build', () => {
     const desc = JSON.parse(/^description: (".+")$/m.exec(front)![1]!) as string
     expect(desc).toContain('Use it when the user asks: "¿De qué dominio es esta URL?" "Which domain does this link point to?"')
     expect(desc.length).toBeLessThanOrEqual(1024)
-    expect(s).toContain('claude mcp add --transport stdio ax-demo-server -- npx -y ax-demo-server')
+    expect(s).toContain('`npm view ax-demo-server readme`')
   })
 
   it('kit de Glama: sin "maintainers" no hay glama.json y la guía dice cómo conseguirlo', () => {

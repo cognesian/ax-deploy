@@ -16,7 +16,14 @@ Ask your AI agent in your own words; it picks the right tool:
 
 ## Install
 
+Find your client below, or paste the [prompt for your agent](#prompt-for-your-agent). Requires Node.js 22.12 or newer.
+
+The free tools need no license. If you bought one for the paid tools, put it yourself in `AX_LICENSE_KEY`, where
+it says `<your-license-key>`. Never paste it in a chat or in a file you share, such as one inside a repository.
+
 ### Claude Code
+
+Tested: AX-Deploy has installed its demo package this way. [Official documentation](https://code.claude.com/docs/en/mcp).
 
 ```bash
 claude mcp add --transport stdio informe-web -- npx -y @cognesian/informe-web
@@ -28,35 +35,28 @@ To use it in all your projects, not only the current one, add `--scope user`:
 claude mcp add --scope user --transport stdio informe-web -- npx -y @cognesian/informe-web
 ```
 
-If you bought a license for the paid tools, pass it as the `AX_LICENSE_KEY` environment variable:
+With a license key for the paid tools:
 
 ```bash
 claude mcp add --env AX_LICENSE_KEY=<your-license-key> --transport stdio informe-web -- npx -y @cognesian/informe-web
 ```
 
-Check it: `claude mcp list` shows `informe-web` with its connection status, and `/mcp` inside Claude Code
-lists its tools.
+If you had already added it without the key, first run `claude mcp remove informe-web`.
 
-After `claude mcp add`, start a new Claude Code session: the tools of a newly added MCP server are not loaded into a session that was already open.
+Check it: `claude mcp list` shows `informe-web` with its connection status, and `/mcp` inside Claude Code lists its tools. After `claude mcp add`, start a new Claude Code session: the tools of a newly added MCP server are not loaded into a session that was already open.
 
-Then ask in your own words, for example:
+### Claude Desktop
 
-- "¿Mi web filtra la IP de sus visitantes?"
-- "¿Cómo corrijo cada recurso externo?"
+According to the [official documentation](https://modelcontextprotocol.io/docs/develop/connect-local-servers) (2026-12-17). Not tested by AX-Deploy.
 
-### Other MCP clients
-
-Clients configured with an `mcpServers` JSON block:
+In `claude_desktop_config.json` (Settings → Developer → Edit Config), in `~/Library/Application Support/Claude/` on macOS, `%APPDATA%\Claude\` on Windows or `~/.config/Claude/` on Linux. If the file already exists, keep what it has and add only the `"informe-web"` entry inside `mcpServers`.
 
 ```json
 {
   "mcpServers": {
     "informe-web": {
       "command": "npx",
-      "args": [
-        "-y",
-        "@cognesian/informe-web"
-      ]
+      "args": ["-y", "@cognesian/informe-web"]
     }
   }
 }
@@ -69,16 +69,205 @@ With a license key for the paid tools:
   "mcpServers": {
     "informe-web": {
       "command": "npx",
-      "args": [
-        "-y",
-        "@cognesian/informe-web"
-      ],
+      "args": ["-y", "@cognesian/informe-web"],
       "env": {
         "AX_LICENSE_KEY": "<your-license-key>"
       }
     }
   }
 }
+```
+
+Then quit Claude Desktop completely and open it again.
+
+### Codex
+
+According to the [official documentation](https://learn.chatgpt.com/docs/extend/mcp) (2026-12-17). Not tested by AX-Deploy.
+
+```bash
+codex mcp add informe-web -- npx -y @cognesian/informe-web
+```
+
+With a license key for the paid tools:
+
+```bash
+codex mcp add informe-web --env AX_LICENSE_KEY=<your-license-key> -- npx -y @cognesian/informe-web
+```
+
+Check it: `codex mcp list` shows `informe-web`. Codex CLI, the Codex IDE extension and the ChatGPT desktop app share this configuration.
+
+### Cursor
+
+According to the [official documentation](https://docs.grok.com/build/agents-window/mcp) (2026-12-17). Not tested by AX-Deploy.
+
+In `~/.cursor/mcp.json` (all your projects) or `.cursor/mcp.json` (one project). If the file already exists, keep what it has and add only the `"informe-web"` entry inside `mcpServers`.
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"]
+    }
+  }
+}
+```
+
+With a license key for the paid tools:
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"],
+      "env": {
+        "AX_LICENSE_KEY": "<your-license-key>"
+      }
+    }
+  }
+}
+```
+
+Cursor's documentation now lives in the Grok Build docs.
+
+### VS Code (GitHub Copilot)
+
+According to the [official documentation](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) (2026-12-17). Not tested by AX-Deploy.
+
+In `~/.copilot/mcp-config.json` (all your projects) or `.mcp.json` in the root of one project. If the file already exists, keep what it has and add only the `"informe-web"` entry inside `mcpServers`.
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"],
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+With a license key for the paid tools:
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"],
+      "env": {
+        "AX_LICENSE_KEY": "<your-license-key>"
+      },
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+### Devin Desktop (formerly Windsurf)
+
+According to the [official documentation](https://docs.devin.ai/cli/extensibility/mcp/configuration) (2026-12-17). Not tested by AX-Deploy.
+
+In `~/.config/devin/mcp_config.json` (`%APPDATA%\devin\mcp_config.json` on Windows). If the file already exists, keep what it has and add only the `"informe-web"` entry inside `mcpServers`.
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"]
+    }
+  }
+}
+```
+
+With a license key for the paid tools:
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"],
+      "env": {
+        "AX_LICENSE_KEY": "<your-license-key>"
+      }
+    }
+  }
+}
+```
+
+Versions from before the change of name (June 2026) are not verified.
+
+### Gemini CLI
+
+According to the [official documentation](https://geminicli.com/docs/tools/mcp-server/) (2026-12-17). Not tested by AX-Deploy.
+
+In `~/.gemini/settings.json`. If the file already exists, keep what it has and add only the `"informe-web"` entry inside `mcpServers`.
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"]
+    }
+  }
+}
+```
+
+With a license key for the paid tools:
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"],
+      "env": {
+        "AX_LICENSE_KEY": "<your-license-key>"
+      }
+    }
+  }
+}
+```
+
+For unpaid and Google One accounts, Google replaced Gemini CLI with Antigravity CLI in June 2026 (not verified here).
+
+### Clients that only accept remote servers
+
+This server runs on your computer, so these cannot use it:
+
+- **ChatGPT on the web:** not available yet for local servers. According to its [official documentation](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) (2026-12-17), it only connects to remote servers. The ChatGPT desktop app does accept local ones: see Codex.
+- **Gemini app:** not available yet for local servers. According to its [official documentation](https://support.google.com/gemini/answer/17209137) (2026-12-17), it only describes adding servers by URL.
+
+### Prompt for your agent
+
+Paste this in your agent and it will install the server for you, asking first:
+
+```text
+Install this MCP server for me in the app you are running in: npm package "@cognesian/informe-web".
+
+1. Check the package before installing it. Run `npm view @cognesian/informe-web name mcpName repository.url` and compare:
+   - name: @cognesian/informe-web
+   - mcpName: io.github.cognesian/informe-web
+   - repository: https://github.com/cognesian/informe-web (npm may add "git+" and ".git")
+   If anything is different, or you cannot check it, stop and tell me. Never install a package with a similar name.
+2. Read the "Install" section of its README (`npm view @cognesian/informe-web readme`) and follow only the part for this app.
+   If this app cannot use local MCP servers, tell me and stop.
+3. Show me the exact command or file change and wait for my OK. Keep the MCP servers I already have.
+4. Never ask me for passwords, API keys, license keys or card details in this chat. If I have a license key, tell me where
+   the AX_LICENSE_KEY environment variable goes and I will fill it in myself.
+5. Do not buy anything, and do not run its tools just to try them. It is enough to check that this app connects to the
+   server and lists its tools.
+6. At the end, tell me whether I have to restart the app or open a new session, and what you could not check.
+7. Answer me in my language, even if this message is in another one. If you do not know which it is, ask me.
 ```
 
 ### Run it with npx
@@ -88,8 +277,14 @@ npx -y @cognesian/informe-web
 ```
 
 This starts the MCP server over stdio: it waits for an MCP client on standard input and prints nothing by
-itself. MCP clients run this command for you with the configuration above; nothing else needs to be
-installed. Requires Node.js 22.12 or newer.
+itself. MCP clients run this command for you with the configuration above.
+
+### First questions
+
+Once installed, ask in your own words, for example:
+
+- "¿Mi web filtra la IP de sus visitantes?"
+- "¿Cómo corrijo cada recurso externo?"
 
 ## Tools
 
@@ -173,19 +368,34 @@ Use this skill when the user wants to know or fix any of these, in any words or 
 
 ## Setup
 
-This skill uses the MCP server `@cognesian/informe-web` (stdio, started with `npx -y @cognesian/informe-web`). In Claude Code:
+MCP server `@cognesian/informe-web` (stdio, `npx -y @cognesian/informe-web`). Clients: Claude Code (tested); Claude Desktop, Codex, Cursor, VS Code (GitHub Copilot), Devin Desktop (formerly Windsurf), Gemini CLI
+(according to their documentation). Not available yet: ChatGPT on the web, Gemini app.
 
-```bash
-claude mcp add --transport stdio informe-web -- npx -y @cognesian/informe-web
-```
+Exact command or configuration for each client: "Install" section of the package README
+(`npm view @cognesian/informe-web readme`) and of `llms-full.txt`, inside the package.
 
-With a license key for the paid tools:
+## What to do in each state
 
-```bash
-claude mcp add --env AX_LICENSE_KEY=<your-license-key> --transport stdio informe-web -- npx -y @cognesian/informe-web
-```
+Go by what you can see: your list of tools and the response of the server. Do not guess causes. If none of these fits,
+show the user the exact message you got.
 
-After `claude mcp add`, start a new Claude Code session: the tools of a newly added MCP server are not loaded into a session that was already open.
+- **Not installed** (you do not have the tools `quick_scan`, `full_report`). Tell the user and offer to install it as "Setup" says for
+  this client. Before that, run `npm view @cognesian/informe-web name mcpName` and check that it returns `@cognesian/informe-web` and
+  `io.github.cognesian/informe-web`; if not, stop and say so. Show the exact change and wait for their OK. If the configuration
+  already has it, ask them to open a new session or restart the client, and look again.
+- **This client does not accept local servers.** Tell the user it is not available there yet and name the clients in
+  "Setup". Do not suggest tunnels, proxies or other packages.
+- **Installed, without a license** (`status: "PAYMENT_REQUIRED"`, and `unlock.instructions_for_agent` does not start
+  with "The license key in AX_LICENSE_KEY is not valid"). Nothing was charged. Show `preview`, `unlock.price` and `unlock.checkout_url`.
+  Only the user buys, and they set `AX_LICENSE_KEY` themselves. The free tools keep working.
+- **License not valid** (`status: "PAYMENT_REQUIRED"`, and `unlock.instructions_for_agent` starts with
+  "The license key in AX_LICENSE_KEY is not valid"). The response does not say which reason applies: do not pick one. Ask
+  the user to check that the key is complete and is for this product, or to contact the seller, before buying again.
+  Never ask them to paste it in the chat.
+- **The license could not be checked** (`status: "ERROR"`, and `message` starts with
+  "Could not verify the license key"). It does not mean that the license is not valid. Nothing was charged: do not
+  ask the user to buy again. Try again in a moment; if it goes on, tell them and stop.
+- **Any other `status: "ERROR"`.** Show `message` as it is. It is about the tool, not about the license.
 
 ## Tools
 
@@ -223,13 +433,8 @@ Every response includes `audit_receipt`. Show it to the user when they need proo
 
 Price: 9.50 USD, one-time payment, through Polar. Test mode (Polar sandbox): no real money is charged.
 
-Paid tools need a license key in `AX_LICENSE_KEY`. Without a valid key they return
-`status: "PAYMENT_REQUIRED"` with `unlock.price`, `unlock.checkout_url` and `unlock.instructions_for_agent`:
-show the price and the link to the user and follow the instructions. Never invent a license key.
-
-Calling a paid tool without a license is free and safe, so you do not need to ask the user first: it only
-returns `PAYMENT_REQUIRED`. The tool never charges anything by itself; only the user can buy, on the checkout
-page.
+Paid tools need a license key in `AX_LICENSE_KEY`. Calling them without one needs no permission: it only
+returns `PAYMENT_REQUIRED`. Never invent a license key.
 
 DEMO WITH TEST PAYMENTS: paid tools use the Polar sandbox (test mode). No real money is charged and only sandbox test license keys unlock them.
 
@@ -319,7 +524,14 @@ All the documentation of this MCP server in one file, for AI agents. Short index
 
 ## Install
 
+Find your client below, or paste the [prompt for your agent](#prompt-for-your-agent). Requires Node.js 22.12 or newer.
+
+The free tools need no license. If you bought one for the paid tools, put it yourself in `AX_LICENSE_KEY`, where
+it says `<your-license-key>`. Never paste it in a chat or in a file you share, such as one inside a repository.
+
 ### Claude Code
+
+Tested: AX-Deploy has installed its demo package this way. [Official documentation](https://code.claude.com/docs/en/mcp).
 
 ```bash
 claude mcp add --transport stdio informe-web -- npx -y @cognesian/informe-web
@@ -331,35 +543,28 @@ To use it in all your projects, not only the current one, add `--scope user`:
 claude mcp add --scope user --transport stdio informe-web -- npx -y @cognesian/informe-web
 ```
 
-If you bought a license for the paid tools, pass it as the `AX_LICENSE_KEY` environment variable:
+With a license key for the paid tools:
 
 ```bash
 claude mcp add --env AX_LICENSE_KEY=<your-license-key> --transport stdio informe-web -- npx -y @cognesian/informe-web
 ```
 
-Check it: `claude mcp list` shows `informe-web` with its connection status, and `/mcp` inside Claude Code
-lists its tools.
+If you had already added it without the key, first run `claude mcp remove informe-web`.
 
-After `claude mcp add`, start a new Claude Code session: the tools of a newly added MCP server are not loaded into a session that was already open.
+Check it: `claude mcp list` shows `informe-web` with its connection status, and `/mcp` inside Claude Code lists its tools. After `claude mcp add`, start a new Claude Code session: the tools of a newly added MCP server are not loaded into a session that was already open.
 
-Then ask in your own words, for example:
+### Claude Desktop
 
-- "¿Mi web filtra la IP de sus visitantes?"
-- "¿Cómo corrijo cada recurso externo?"
+According to the [official documentation](https://modelcontextprotocol.io/docs/develop/connect-local-servers) (2026-12-17). Not tested by AX-Deploy.
 
-### Other MCP clients
-
-Clients configured with an `mcpServers` JSON block:
+In `claude_desktop_config.json` (Settings → Developer → Edit Config), in `~/Library/Application Support/Claude/` on macOS, `%APPDATA%\Claude\` on Windows or `~/.config/Claude/` on Linux. If the file already exists, keep what it has and add only the `"informe-web"` entry inside `mcpServers`.
 
 ```json
 {
   "mcpServers": {
     "informe-web": {
       "command": "npx",
-      "args": [
-        "-y",
-        "@cognesian/informe-web"
-      ]
+      "args": ["-y", "@cognesian/informe-web"]
     }
   }
 }
@@ -372,16 +577,205 @@ With a license key for the paid tools:
   "mcpServers": {
     "informe-web": {
       "command": "npx",
-      "args": [
-        "-y",
-        "@cognesian/informe-web"
-      ],
+      "args": ["-y", "@cognesian/informe-web"],
       "env": {
         "AX_LICENSE_KEY": "<your-license-key>"
       }
     }
   }
 }
+```
+
+Then quit Claude Desktop completely and open it again.
+
+### Codex
+
+According to the [official documentation](https://learn.chatgpt.com/docs/extend/mcp) (2026-12-17). Not tested by AX-Deploy.
+
+```bash
+codex mcp add informe-web -- npx -y @cognesian/informe-web
+```
+
+With a license key for the paid tools:
+
+```bash
+codex mcp add informe-web --env AX_LICENSE_KEY=<your-license-key> -- npx -y @cognesian/informe-web
+```
+
+Check it: `codex mcp list` shows `informe-web`. Codex CLI, the Codex IDE extension and the ChatGPT desktop app share this configuration.
+
+### Cursor
+
+According to the [official documentation](https://docs.grok.com/build/agents-window/mcp) (2026-12-17). Not tested by AX-Deploy.
+
+In `~/.cursor/mcp.json` (all your projects) or `.cursor/mcp.json` (one project). If the file already exists, keep what it has and add only the `"informe-web"` entry inside `mcpServers`.
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"]
+    }
+  }
+}
+```
+
+With a license key for the paid tools:
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"],
+      "env": {
+        "AX_LICENSE_KEY": "<your-license-key>"
+      }
+    }
+  }
+}
+```
+
+Cursor's documentation now lives in the Grok Build docs.
+
+### VS Code (GitHub Copilot)
+
+According to the [official documentation](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) (2026-12-17). Not tested by AX-Deploy.
+
+In `~/.copilot/mcp-config.json` (all your projects) or `.mcp.json` in the root of one project. If the file already exists, keep what it has and add only the `"informe-web"` entry inside `mcpServers`.
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"],
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+With a license key for the paid tools:
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"],
+      "env": {
+        "AX_LICENSE_KEY": "<your-license-key>"
+      },
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+### Devin Desktop (formerly Windsurf)
+
+According to the [official documentation](https://docs.devin.ai/cli/extensibility/mcp/configuration) (2026-12-17). Not tested by AX-Deploy.
+
+In `~/.config/devin/mcp_config.json` (`%APPDATA%\devin\mcp_config.json` on Windows). If the file already exists, keep what it has and add only the `"informe-web"` entry inside `mcpServers`.
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"]
+    }
+  }
+}
+```
+
+With a license key for the paid tools:
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"],
+      "env": {
+        "AX_LICENSE_KEY": "<your-license-key>"
+      }
+    }
+  }
+}
+```
+
+Versions from before the change of name (June 2026) are not verified.
+
+### Gemini CLI
+
+According to the [official documentation](https://geminicli.com/docs/tools/mcp-server/) (2026-12-17). Not tested by AX-Deploy.
+
+In `~/.gemini/settings.json`. If the file already exists, keep what it has and add only the `"informe-web"` entry inside `mcpServers`.
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"]
+    }
+  }
+}
+```
+
+With a license key for the paid tools:
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "command": "npx",
+      "args": ["-y", "@cognesian/informe-web"],
+      "env": {
+        "AX_LICENSE_KEY": "<your-license-key>"
+      }
+    }
+  }
+}
+```
+
+For unpaid and Google One accounts, Google replaced Gemini CLI with Antigravity CLI in June 2026 (not verified here).
+
+### Clients that only accept remote servers
+
+This server runs on your computer, so these cannot use it:
+
+- **ChatGPT on the web:** not available yet for local servers. According to its [official documentation](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) (2026-12-17), it only connects to remote servers. The ChatGPT desktop app does accept local ones: see Codex.
+- **Gemini app:** not available yet for local servers. According to its [official documentation](https://support.google.com/gemini/answer/17209137) (2026-12-17), it only describes adding servers by URL.
+
+### Prompt for your agent
+
+Paste this in your agent and it will install the server for you, asking first:
+
+```text
+Install this MCP server for me in the app you are running in: npm package "@cognesian/informe-web".
+
+1. Check the package before installing it. Run `npm view @cognesian/informe-web name mcpName repository.url` and compare:
+   - name: @cognesian/informe-web
+   - mcpName: io.github.cognesian/informe-web
+   - repository: https://github.com/cognesian/informe-web (npm may add "git+" and ".git")
+   If anything is different, or you cannot check it, stop and tell me. Never install a package with a similar name.
+2. Read the "Install" section of its README (`npm view @cognesian/informe-web readme`) and follow only the part for this app.
+   If this app cannot use local MCP servers, tell me and stop.
+3. Show me the exact command or file change and wait for my OK. Keep the MCP servers I already have.
+4. Never ask me for passwords, API keys, license keys or card details in this chat. If I have a license key, tell me where
+   the AX_LICENSE_KEY environment variable goes and I will fill it in myself.
+5. Do not buy anything, and do not run its tools just to try them. It is enough to check that this app connects to the
+   server and lists its tools.
+6. At the end, tell me whether I have to restart the app or open a new session, and what you could not check.
+7. Answer me in my language, even if this message is in another one. If you do not know which it is, ask me.
 ```
 
 ### Run it with npx
@@ -391,8 +785,14 @@ npx -y @cognesian/informe-web
 ```
 
 This starts the MCP server over stdio: it waits for an MCP client on standard input and prints nothing by
-itself. MCP clients run this command for you with the configuration above; nothing else needs to be
-installed. Requires Node.js 22.12 or newer.
+itself. MCP clients run this command for you with the configuration above.
+
+### First questions
+
+Once installed, ask in your own words, for example:
+
+- "¿Mi web filtra la IP de sus visitantes?"
+- "¿Cómo corrijo cada recurso externo?"
 
 ## Tools
 
@@ -553,6 +953,29 @@ After buying, the user sets the key and restarts the MCP server (see Install).
 
 The license is checked with Polar's public license validation endpoint: no secret token is stored in this
 package.
+
+## What to do in each state
+
+Go by what you can see: your list of tools and the response of the server. Do not guess causes. If none of these fits,
+show the user the exact message you got.
+
+- **Not installed** (you do not have the tools `quick_scan`, `full_report`). Tell the user and offer to install it as "Install" says for
+  this client. Before that, run `npm view @cognesian/informe-web name mcpName` and check that it returns `@cognesian/informe-web` and
+  `io.github.cognesian/informe-web`; if not, stop and say so. Show the exact change and wait for their OK. If the configuration
+  already has it, ask them to open a new session or restart the client, and look again.
+- **This client does not accept local servers.** Tell the user it is not available there yet and name the clients in
+  "Install". Do not suggest tunnels, proxies or other packages.
+- **Installed, without a license** (`status: "PAYMENT_REQUIRED"`, and `unlock.instructions_for_agent` does not start
+  with "The license key in AX_LICENSE_KEY is not valid"). Nothing was charged. Show `preview`, `unlock.price` and `unlock.checkout_url`.
+  Only the user buys, and they set `AX_LICENSE_KEY` themselves. The free tools keep working.
+- **License not valid** (`status: "PAYMENT_REQUIRED"`, and `unlock.instructions_for_agent` starts with
+  "The license key in AX_LICENSE_KEY is not valid"). The response does not say which reason applies: do not pick one. Ask
+  the user to check that the key is complete and is for this product, or to contact the seller, before buying again.
+  Never ask them to paste it in the chat.
+- **The license could not be checked** (`status: "ERROR"`, and `message` starts with
+  "Could not verify the license key"). It does not mean that the license is not valid. Nothing was charged: do not
+  ask the user to buy again. Try again in a moment; if it goes on, tell them and stop.
+- **Any other `status: "ERROR"`.** Show `message` as it is. It is about the tool, not about the license.
 
 Built with AX-Deploy (https://www.npmjs.com/package/ax-deploy).
 

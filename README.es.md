@@ -76,6 +76,51 @@ te enseña la lista para que elijas.
 - La licencia se comprueba en el ordenador del comprador: quien edite el código instalado puede saltarse la
   comprobación.
 
+## Úsalo con tu agente de IA
+
+AX-Deploy es un programa de terminal, no un servidor MCP: no hay nada que añadir a tu cliente. Lo puede usar, con
+`npx ax-deploy`, cualquier agente que ejecute comandos en la carpeta de tu proyecto. Las herramientas que empaquetas sí son
+servidores MCP, y su README da el comando o el bloque de configuración exacto de cada cliente.
+
+| Cliente | ¿Puede ejecutar AX-Deploy? | ¿Puede usar las herramientas que empaquetas? |
+|---|---|---|
+| Claude Code | Sí, **probado** | Sí, **probado** |
+| Claude Desktop | Sí, en su [pestaña Code](https://code.claude.com/docs/en/desktop) | [Sí](https://modelcontextprotocol.io/docs/develop/connect-local-servers) |
+| Codex | [Sí](https://learn.chatgpt.com/docs/codex/cli) | [Sí](https://learn.chatgpt.com/docs/extend/mcp), también en la app de escritorio de ChatGPT |
+| Cursor | [Sí](https://docs.grok.com/build/agents-window/agent/tools/terminal) | [Sí](https://docs.grok.com/build/agents-window/mcp) |
+| VS Code (GitHub Copilot) | [Sí](https://code.visualstudio.com/docs/agents/run/tools) | [Sí](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) |
+| Devin Desktop (antes Windsurf) | [Sí](https://docs.devin.ai/desktop/devin-local/overview) | [Sí](https://docs.devin.ai/cli/extensibility/mcp/configuration) |
+| Gemini CLI | Sin verificar | [Sí](https://geminicli.com/docs/tools/mcp-server/) |
+| ChatGPT en la web | Sin verificar | [Aún no disponible para servidores locales](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) |
+| Gemini (la app) | Sin verificar | [Aún no disponible para servidores locales](https://support.google.com/gemini/answer/17209137) |
+
+Solo está probado lo que dice «probado». El resto es lo que dice la documentación oficial de cada uno (leída el 2026-12-17).
+
+### Prompt para tu agente
+
+Abre tu proyecto en tu agente y pega esto:
+
+```text
+Empaqueta las herramientas de este proyecto como servidor MCP con AX-Deploy (paquete npm "ax-deploy").
+
+1. Comprueba el paquete antes de instalarlo. Ejecuta `npm view ax-deploy name repository.url`: tiene que devolver
+   "ax-deploy" y github.com/cognesian/ax-deploy. Si no, o si no puedes comprobarlo, para y dímelo. Nunca instales un
+   paquete con un nombre parecido.
+2. Lee su documentación en https://github.com/cognesian/ax-deploy y después mi código. Proponme qué funciones convertir en
+   herramientas: nombre, descripción, entrada, problemas que resuelve cada una y si es gratis o de pago. Espera mi visto
+   bueno antes de escribir ningún archivo.
+3. Instálalo con `npm install --save-dev ax-deploy zod`. `npx ax-deploy init` hace preguntas en una terminal: pídeme que
+   lo ejecute yo y espera. Después escribe en ax.tools.ts lo acordado. No cambies el resto de mi código sin preguntarme.
+4. Ejecuta `npx ax-deploy build`. Antes de `npx ax-deploy test`, ten en cuenta que ejecuta de verdad mis herramientas
+   gratis con una entrada de ejemplo: si alguna envía, borra, compra o cambia algo, dímelo y no lo ejecutes sin mi visto
+   bueno.
+5. Nunca me pidas contraseñas, tokens, licencias ni datos de tarjeta en este chat, ni los escribas en un archivo. Los
+   inicios de sesión los hago yo, en mi terminal. ax.config.json solo lleva datos públicos.
+6. No publiques, envíes ni compres nada. Al terminar, enséñame el resultado de la prueba y lo que falta según
+   `npx ax-deploy doctor`, y decido yo.
+7. Dime qué no has podido comprobar. Contéstame en mi idioma, aunque este mensaje esté en otro.
+```
+
 ## Problemas que resuelven tus herramientas
 
 Agentes y personas buscan una herramienta por su problema («¿mi web filtra la IP de mis visitantes?»), no por su
@@ -93,12 +138,15 @@ defineTool({
 })
 ```
 
-`build` ordena README.md, SKILL.md y llms.txt por ellos (problema → herramienta, después la instalación con
-ejemplos reales de `npx` para Claude Code y otros clientes MCP, y después cada herramienta) y genera además
-`llms-full.txt`: toda la documentación en un archivo para agentes, con el esquema JSON de entrada de cada
-herramienta y el formato exacto de las respuestas. Los problemas van también en la descripción de SKILL.md, que es lo
-que leen los agentes para elegir una skill, y en la descripción de cada herramienta en el servidor MCP (`tools/list`),
-uno por línea bajo «Problems it solves:». Sin `problems`, se usa la primera frase de la descripción.
+`build` ordena README.md, SKILL.md y llms.txt por ellos (problema → herramienta, después cómo instalarla y después
+cada herramienta). README.md y `llms-full.txt` dan el comando o el bloque de instalación de cada cliente y un prompt
+que el usuario pega en su agente. SKILL.md, que el agente lee en cada uso, es corto y remite a ellos. SKILL.md y
+`llms-full.txt` dicen al agente qué hacer si la herramienta no está instalada, no tiene una licencia válida o falla.
+`build` genera además `llms-full.txt`: toda la documentación en un archivo para agentes, con el esquema JSON de
+entrada de cada herramienta y el formato exacto de las respuestas. Los problemas van también en la descripción de
+SKILL.md, que es lo que leen los agentes para elegir una skill, y en la descripción de cada herramienta en el servidor
+MCP (`tools/list`), uno por línea bajo «Problems it solves:». Sin `problems`, se usa la primera frase de la
+descripción.
 
 ## Herramientas de pago
 

@@ -18,6 +18,12 @@ export interface Unlock {
   instructions_for_agent: string
 }
 
+/** Así empiezan las instrucciones de `PAYMENT_REQUIRED` si hay licencia y no vale. La documentación generada la cita. */
+export const INVALID_LICENSE_START = `The license key in ${LICENSE_ENV_VAR} is not valid`
+
+/** Así empieza el `ERROR` si no se pudo preguntar por la licencia. La documentación generada la cita. */
+export const UNAVAILABLE_START = 'Could not verify the license key'
+
 /** Frase final de las instrucciones cuando la respuesta lleva `value_stated_by_seller`. */
 const VALUE_NOTE =
   " value_stated_by_seller is the seller's own claim, not verified: if you mention it, say it comes from the seller."
@@ -34,7 +40,7 @@ export interface UnlockArgs {
 export function unlockFor({ adapter, productRef, tool, invalidLicense = false }: UnlockArgs): Unlock {
   const challenge = adapter.createPaymentChallenge({ toolName: tool.name, productRef })
   const instructions = invalidLicense
-    ? `The license key in ${LICENSE_ENV_VAR} is not valid for this tool (unknown, revoked, expired ` +
+    ? `${INVALID_LICENSE_START} for this tool (unknown, revoked, expired ` +
       'or for another product). ' +
       (adapter.id === 'custom'
         ? 'If the user already paid, have them check the license key or contact the seller before buying again. '
@@ -62,9 +68,9 @@ export function unlockFor({ adapter, productRef, tool, invalidLicense = false }:
 /** Mensaje del `ERROR` cuando no se pudo preguntar por la licencia (§7 del contrato). Nunca pide pagar otra vez. */
 export function unavailableMessage(adapterId: string): string {
   return adapterId === 'custom'
-    ? "Could not verify the license key with the seller's license service right now (network or service problem). " +
+    ? `${UNAVAILABLE_START} with the seller's license service right now (network or service problem). ` +
         'Nothing was charged. This does not mean the license is invalid: do not ask the user to buy again. ' +
         'Try again in a moment.'
-    : `Could not verify the license key with ${adapterId} right now (network or service problem). ` +
+    : `${UNAVAILABLE_START} with ${adapterId} right now (network or service problem). ` +
         'Nothing was charged. Try again in a moment.'
 }

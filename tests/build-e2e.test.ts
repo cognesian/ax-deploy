@@ -54,10 +54,10 @@ describe('build de punta a punta', () => {
     }
   })
 
-  it('SKILL.md lleva el precio en el frontmatter y avisa de abrir una sesión nueva', () => {
+  it('SKILL.md lleva el precio en el frontmatter y el README avisa de abrir una sesión nueva', () => {
     const skill = read(SKILL)
     expect(skill.split('---')[1]).toContain('Paid: longest_word (5 USD, one-time, via Polar, test mode)')
-    expect(skill).toContain('start a new Claude Code session')
+    expect(read('README.md')).toContain('start a new Claude Code session')
   })
 
   it('una herramienta de pago con problemas sale en el índice con su precio', () => {

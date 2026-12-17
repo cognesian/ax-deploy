@@ -1,6 +1,7 @@
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
 import { buyLines, describeParams, paidNoticeFor, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
-import { claudeAddCommand, problemIndex, problemLine } from './intent.js'
+import { claudeAddCommand } from './install.js'
+import { problemIndex, problemLine } from './intent.js'
 import { skillName } from './skill-md.js'
 
 /** Nombre del archivo con toda la documentación para agentes (§12.5). */

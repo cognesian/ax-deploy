@@ -1,6 +1,6 @@
-// Con Polar, todo lo que leen el agente y el comprador es IDÉNTICO a antes del cobro propio (docs/contrato-cobro.md §7).
-// Las «fotos» de tests/fixtures/polar-unchanged/ se sacaron el 2026-12-17 con el código del commit 76c0a39, antes del
-// paso 4.2b. Si este test falla, ha cambiado un texto de Polar: si es a propósito, `npx vitest run -u` hace otra foto.
+// Con Polar, lo que leen el agente y el comprador no cambia sin querer (docs/contrato-cobro.md §7). Las «fotos» de
+// tests/fixtures/polar-unchanged/ se sacaron con el código del commit 76c0a39, antes del cobro propio (paso 4.2b), y se
+// repitieron a propósito en el 4.2c por la instalación por cliente y los estados. Si este test falla, ha cambiado un texto de Polar: si es a propósito, `npx vitest run -u` hace otra foto.
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { describe, expect, it } from 'vitest'
 import * as z from 'zod'

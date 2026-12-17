@@ -1,6 +1,5 @@
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
 import {
-  NEW_SESSION_NOTE,
   binName,
   describeParams,
   paidNoticeFor,
@@ -9,7 +8,8 @@ import {
   testPaymentsNotice,
   type ToolInfo,
 } from './describe.js'
-import { claudeAddCommand, declaredProblems, problemIndex, problemLine } from './intent.js'
+import { skillSetupLines, stateLines } from './install.js'
+import { declaredProblems, problemIndex, problemLine } from './intent.js'
 
 /** Límite de `description` en el frontmatter (https://agentskills.io/specification). */
 export const SKILL_DESCRIPTION_MAX = 1024
@@ -85,24 +85,8 @@ export function skillMd(config: AxConfig, tools: readonly ToolInfo[]): string {
     '',
     '## Setup',
     '',
-    `This skill uses the MCP server \`${config.name}\` (stdio, started with \`npx -y ${config.name}\`). In Claude Code:`,
-    '',
-    '```bash',
-    claudeAddCommand(config),
-    '```',
-    '',
-    ...(paid
-      ? [
-          'With a license key for the paid tools:',
-          '',
-          '```bash',
-          claudeAddCommand(config, { license: true }),
-          '```',
-          '',
-        ]
-      : []),
-    NEW_SESSION_NOTE,
-    '',
+    ...skillSetupLines(config),
+    ...stateLines(config, tools, 'Setup'),
     '## Tools',
     '',
   ]
@@ -126,21 +110,9 @@ export function skillMd(config: AxConfig, tools: readonly ToolInfo[]): string {
       '## Paid tools',
       '',
       ...(price ? [`Price: ${price}`, ''] : []),
-      `Paid tools need a license key in \`${LICENSE_ENV_VAR}\`. Without a valid key they return`,
-      ...(config.billing?.provider === 'custom'
-        ? [
-            '`status: "PAYMENT_REQUIRED"` with `unlock.payment_options` and `unlock.instructions_for_agent`: show every',
-            'option (label, price and link) to the user, let them choose and follow the instructions. Never invent a',
-            'license key.',
-          ]
-        : [
-            '`status: "PAYMENT_REQUIRED"` with `unlock.price`, `unlock.checkout_url` and `unlock.instructions_for_agent`:',
-            'show the price and the link to the user and follow the instructions. Never invent a license key.',
-          ]),
-      '',
-      'Calling a paid tool without a license is free and safe, so you do not need to ask the user first: it only',
-      'returns `PAYMENT_REQUIRED`. The tool never charges anything by itself; only the user can buy, on the checkout',
-      'page.',
+      // Qué hacer con PAYMENT_REQUIRED está en los estados: aquí no se repite, que el agente lee esto en cada uso.
+      `Paid tools need a license key in \`${LICENSE_ENV_VAR}\`. Calling them without one needs no permission: it only`,
+      'returns `PAYMENT_REQUIRED`. Never invent a license key.',
       '',
       ...(notice ? [notice, ''] : []),
     )

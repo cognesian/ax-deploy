@@ -8,7 +8,8 @@ import { unlockFor } from '../billing/responses.js'
 import type { ToolAnnotations } from '../core/types.js'
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
 import { describeParams, paidNoticeFor, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
-import { installLines, problemIndex, problemLine, tierLabel } from './intent.js'
+import { installLines, stateLines } from './install.js'
+import { problemIndex, problemLine, tierLabel } from './intent.js'
 import { serverBilling } from './mcp-server.js'
 
 /** Explica las anotaciones MCP en palabras (son pistas declaradas por el autor, no garantías). */
@@ -157,6 +158,7 @@ export function llmsFullTxt(config: AxConfig, tools: readonly ToolInfo[]): strin
       '',
     )
   }
+  lines.push(...stateLines(config, tools, 'Install'))
   lines.push(`Built with AX-Deploy (https://www.npmjs.com/package/ax-deploy).`, '')
   return lines.join('\n')
 }
