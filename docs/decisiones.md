@@ -1194,3 +1194,24 @@ Formato: fecha · decisión · fuente consultada (URL).
   §7 del contrato, que decía «se sigue preguntando en cada llamada». Vale para Polar y para el cobro propio. Las 24 horas se
   comprueban también durante la pausa; fuera de la gracia no hay pausa, para no frenar a quien acaba de comprar. Coste: una
   licencia anulada durante una caída puede tardar hasta 60 segundos más en dejar de valer.
+
+### Paso 4.4 · Calidad (SPEC §14.4), parte B: el repositorio de AX-Deploy
+
+- 2026-12-17 · **`tests/readme-version.test.ts`:** la versión de `README.md` y `README.es.md` tiene que ser la de
+  `package.json`. Al subir la versión hay que cambiar los tres archivos.
+- 2026-12-17 · **`.github/workflows/ci.yml`:** tipos y tests en cada push y pull request, con Node 22 (el mínimo que pedimos) y
+  24. Solo permiso de lectura del código, sin secretos y sin guardar la credencial de descarga. No publica nada.
+- 2026-12-17 · **Acciones fijadas a su commit,** como recomienda GitHub (una etiqueta se puede mover):
+  `actions/checkout` v7.0.1 y `actions/setup-node` v7.2.0, las últimas hoy ·
+  https://docs.github.com/en/actions/reference/security/secure-use ·
+  https://docs.github.com/en/actions/tutorials/build-and-test-code/nodejs · https://github.com/actions/checkout/releases ·
+  https://github.com/actions/setup-node/releases
+- 2026-12-17 · **Badge de shields.io,** como los demás, sobre la rama `main`. Al fijar el color de la fila, un fallo no sale en
+  rojo: cambia el texto, de «passing» a «failing» ·
+  https://shields.io/badges/git-hub-actions-workflow-status
+- 2026-12-17 · **Logo de `--help`:** el dibujo de `docs/banner.svg` en 4 líneas de 53 columnas, solo en la ayuda general y en
+  una terminal. No sale si la salida va a un archivo, a otro programa o a un agente, ni en ventanas estrechas o con `TERM=dumb`
+  · commander, `addHelpText('before', …)`: https://github.com/tj/commander.js#custom-help
+- 2026-12-17 · **`SECURITY.md` y `.github/dependabot.yml` también en este repositorio** (Armando), hechos con el mismo generador
+  que usan los constructores (`src/generate/repo-kit.ts`). Dependabot vigila npm y las acciones de GitHub, así que también
+  avisará de las versiones fijadas en `ci.yml`.

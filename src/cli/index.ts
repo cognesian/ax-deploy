@@ -8,6 +8,7 @@ import { allmcps, allmcpsDryRunText, EMAIL_RE, formatAllmcpsResult, type Allmcps
 import { build } from './build.js'
 import { doctor, formatDoctorReport } from './doctor.js'
 import { runInitWizard } from './init.js'
+import { helpLogo } from './logo.js'
 import { publish } from './publish.js'
 import { formatTestReport, testServer } from './test.js'
 
@@ -17,6 +18,8 @@ const program = new Command()
   .name('ax-deploy')
   .description('Convierte tus herramientas en un servidor MCP que los agentes encuentran, usan y pagan.')
   .version(own.version)
+  // Solo en la ayuda general, no en la de cada comando. Sin argumentos, la ayuda sale por stderr.
+  .addHelpText('before', ({ error }) => helpLogo(error ? process.stderr : process.stdout))
 
 program
   .command('build')

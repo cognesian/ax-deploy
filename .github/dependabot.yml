@@ -1,0 +1,13 @@
+# Dependabot opens a pull request when an update is available. Nothing changes until you merge it.
+version: 2
+updates:
+  # Libraries in package.json
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  # Actions used in .github/workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
