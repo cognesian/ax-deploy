@@ -1352,3 +1352,20 @@ faltar un dato en la pregunta. Significa «no entiendo la pregunta», no «la li
   versiones menores y los parches siguen llegando. Opción `ignore` con `update-types` ·
   https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference (2026-12-17).
 - Solo en este repositorio: el `dependabot.yml` que se genera para los constructores no cambia, porque ellos eligen sus versiones.
+
+**SDK de MCP 2.5.0** (paso 4.6a; `@modelcontextprotocol/server` y `/client`, juntos porque comparten `core`)
+
+- Leído el 2026-12-17: https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/v2.5.0 (publicada el 2026-12-08) ·
+  https://raw.githubusercontent.com/modelcontextprotocol/typescript-sdk/main/packages/server/CHANGELOG.md ·
+  https://raw.githubusercontent.com/modelcontextprotocol/typescript-sdk/main/packages/client/CHANGELOG.md
+- **Protocolo, stdio y `legacy: 'serve'`:** las notas no anuncian cambios. Comparado el código de los paquetes 2.4.0 y 2.5.0:
+  mismas versiones del protocolo (de 2024-10-07 a 2025-11-25, y 2026-07-28), y en stdio solo se añade una espera a las
+  extensiones, que no usamos.
+- **Dependencia nueva, `@opentelemetry/api`** (Apache-2.0): entra en el `server.js` generado (unos 20 KB más, un 2 %) y en
+  `THIRD_PARTY_NOTICES.txt`. Viene apagada y solo se activa con `openTelemetry: true`, que no pasamos.
+- **`structuredContent` sin `content`:** el SDK añade ahora el texto. No nos afecta: `asResult` siempre envía los dos.
+- **Tipos:** la comprobación de resultados con `ToolCallback` es opcional. No ha hecho falta cambiar código.
+- Tampoco nos afectan `x-mcp-header` (es de HTTP), el validador Ajv más estricto con `$id` y `$ref` raros, `logger` ni
+  las extensiones (experimentales).
+- **Comprobado:** el paquete de `tests/fixtures/demo` generado con cada versión, empaquetado, instalado aparte y arrancado por
+  stdio, da las mismas respuestas a `initialize`, `tools/list` y `tools/call` con cada revisión de 2024-10-07 a 2025-11-25.
