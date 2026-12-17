@@ -1,5 +1,5 @@
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
-import { describeParams, paidNoticeFor, polarOnly, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
+import { buyLines, describeParams, paidNoticeFor, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
 import { claudeAddCommand, problemIndex, problemLine } from './intent.js'
 import { skillName } from './skill-md.js'
 
@@ -43,16 +43,24 @@ export function llmsTxt(config: AxConfig, tools: readonly ToolInfo[]): string {
   if (tools.some((t) => t.tier === 'paid')) {
     const notice = testPaymentsNotice(config.billing, tools)
     const price = priceSentenceFor(config.billing)
-    const billing = polarOnly(config.billing)
+    const buy = buyLines(config.billing)
     lines.push(
       '### Paid tools',
       '',
       ...(price ? [`Price: ${price}`, ''] : []),
       `Paid tools need a license key in the \`${LICENSE_ENV_VAR}\` environment variable of the MCP server.`,
-      'Without a valid key they return `status: "PAYMENT_REQUIRED"` with a short free `preview`, `unlock.price` and',
-      '`unlock.checkout_url`: show that link to the user. Calling a paid tool without a license is free and safe:',
-      'the tool never charges anything by itself.',
-      ...(billing ? ['', `Buy a license: ${billing.checkoutUrl}`] : []),
+      ...(config.billing?.provider === 'custom'
+        ? [
+            'Without a valid key they return `status: "PAYMENT_REQUIRED"` with a short free `preview` and',
+            '`unlock.payment_options`: show every option (label, price and link) to the user and let them choose.',
+            'Calling a paid tool without a license is free and safe: the tool never charges anything by itself.',
+          ]
+        : [
+            'Without a valid key they return `status: "PAYMENT_REQUIRED"` with a short free `preview`, `unlock.price` and',
+            '`unlock.checkout_url`: show that link to the user. Calling a paid tool without a license is free and safe:',
+            'the tool never charges anything by itself.',
+          ]),
+      ...(buy.length ? ['', ...buy] : []),
       ...(notice ? ['', notice] : []),
       '',
     )

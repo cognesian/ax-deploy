@@ -134,7 +134,7 @@ describe('PolarAdapter', () => {
   })
 
   it('expone la oferta: Polar, precio y modo de pruebas', () => {
-    expect(new PolarAdapter(SETTINGS).offer).toEqual({ providerName: 'Polar', price: PRICE, testMode: false })
+    expect(new PolarAdapter(SETTINGS).offer).toEqual({ providerName: 'Polar', prices: [PRICE], testMode: false })
     expect(new PolarAdapter({ ...SETTINGS, sandbox: true }).offer.testMode).toBe(true)
   })
 
@@ -150,7 +150,7 @@ describe('PolarAdapter', () => {
     expect(bad({ ...PRICE, currency: 'DOLLARS' })).toThrow(/ISO 4217/)
     expect(bad({ ...PRICE, type: 'subscription' })).toThrow(/one_time/)
     expect(bad({ ...PRICE, interval: 'month' })).toThrow()
-    expect(new PolarAdapter({ ...SETTINGS, price: { ...PRICE, amount: 9.99 } }).offer.price.amount).toBe(9.99)
+    expect(new PolarAdapter({ ...SETTINGS, price: { ...PRICE, amount: 9.99 } }).offer.prices[0]?.amount).toBe(9.99)
   })
 })
 
@@ -185,7 +185,7 @@ describe('servidor MCP con herramientas de pago', () => {
   const fakeAdapter = (auth: Authorization): BillingAdapter => ({
     id: 'polar',
     mode: 'human_checkout',
-    offer: { providerName: 'Polar', price: PRICE, testMode: true },
+    offer: { providerName: 'Polar', prices: [PRICE], testMode: true },
     createPaymentChallenge: ({ productRef }) => ({ checkoutUrl: productRef, price: PRICE, instructions: 'Compra aquí.' }),
     verifyAuthorization: async () => auth,
   })

@@ -39,11 +39,10 @@ export interface BillingAdapter {
   readonly id: string
   readonly mode: BillingMode
   /**
-   * Qué se vende, a qué precio y con qué pasarela. Añadido en 0.1.1: con esto AX-Deploy explica el cobro en la
+   * Qué se vende, a qué precios y con qué pasarela. Añadido en 0.1.1: con esto AX-Deploy explica el cobro en la
    * descripción de cada herramienta de pago, para que el agente sepa que llamarla sin licencia no cobra nada.
-   * Opcional mientras `Offer` admita un solo precio: el cobro propio tendrá el suyo en el paso 4.2b.
    */
-  readonly offer?: Offer
+  readonly offer: Offer
   createPaymentChallenge(args: { toolName: string; productRef: string }): PaymentChallenge
   verifyAuthorization(args: { licenseKey?: string | undefined }): Promise<Authorization>
 }

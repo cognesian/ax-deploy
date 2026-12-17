@@ -41,7 +41,7 @@ export const POLAR_NAME = 'Polar'
 
 /** Lo que se vende con esta configuración de Polar (para descripciones, documentación y PAYMENT_REQUIRED). */
 export function polarOffer(b: Pick<PolarBilling, 'price' | 'sandbox'>): Offer {
-  return { providerName: POLAR_NAME, price: b.price, testMode: b.sandbox }
+  return { providerName: POLAR_NAME, prices: [b.price], testMode: b.sandbox }
 }
 
 /** Campos de la respuesta 200 que comprobamos (Polar devuelve más; se ignoran). */

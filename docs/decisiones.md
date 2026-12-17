@@ -1026,3 +1026,30 @@ Formato: fecha · decisión · fuente consultada (URL).
 - 2026-12-17 · **El `https` en los tests** (contrato §10, punto 9): `tests/validation-server.ts` desvía
   `https://pagos.example.com` a un servidor local usando el hueco `fetch` que el adaptador de Polar ya tenía para tests. El
   producto no admite `http` en ningún caso.
+
+### Paso 4.2b · El cobro propio, de punta a punta (contrato `docs/contrato-cobro.md`)
+
+- 2026-12-17 · **Alcance** · decisión de Armando: la pregunta de `init`, los textos generados, `Offer` con varios precios,
+  `test` y quitar el freno provisional `polarOnly()`. Las instrucciones de instalación por cliente van en el 4.2c.
+- 2026-12-17 · **Consultado:**
+  - `@clack/prompts`: opciones de `select` con `hint`, `initialValue` y `validate` ·
+    https://bomb.sh/docs/clack/packages/prompts/
+  - Vitest, `toMatchFileSnapshot`: compara con un archivo guardado; con `CI` activo no escribe archivos nuevos ·
+    https://vitest.dev/guide/snapshot.html
+  - Node, `--import` · https://nodejs.org/api/cli.html. La página no se leyó entera; comprobado en los tests que funciona
+    dentro de `NODE_OPTIONS` y con una dirección `file:`.
+- 2026-12-17 · **«Polar, idéntico a hoy»:** `tests/polar-unchanged.test.ts` compara README, `SKILL.md`, `llms.txt`,
+  `llms-full.txt`, la petición a GitHub MCP Registry, las descripciones y `PAYMENT_REQUIRED` con una foto sacada antes de
+  tocar el código (`tests/fixtures/polar-unchanged/`). El 4.2c cambiará la instalación: habrá que hacer la foto otra vez,
+  revisando el diff.
+- 2026-12-17 · **`src/billing/responses.ts`:** una sola pieza hace la parte `unlock` de `PAYMENT_REQUIRED` para el servidor
+  y para el ejemplo de `llms-full.txt`, que así copia la respuesta real.
+- 2026-12-17 · **Varios precios:** `9 USD or 35 PEN`; con tres o más, `9 USD, 35 PEN or 8 EUR`. Si dos formas de pago
+  cuestan lo mismo, el precio sale una vez.
+- 2026-12-17 · **README y `llms.txt` listan cada forma de pago con etiqueta, precio y enlace,** igual que con Polar dan su
+  enlace de compra. El contrato (§6) solo los excluye de las descripciones.
+- 2026-12-17 · **`value` con Polar:** también sale en el ejemplo de `llms-full.txt`, como dice el §6. Sin `value`, nada cambia.
+- 2026-12-17 · **`test --with-license` con el cobro propio** distingue «la licencia no vale» de «no se pudo comprobar» y dice
+  qué revisar. Nunca enseña la licencia. Con Polar, sus mensajes no cambian.
+- 2026-12-17 · **El `https` en la prueba de punta a punta:** `tests/fixtures/validation-fetch.mjs` se carga desde fuera en el
+  `server.js` generado y desvía la dirección al servidor local. El producto sigue sin admitir `http`.

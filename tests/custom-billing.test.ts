@@ -1,14 +1,10 @@
 // Cobro propio («custom», v0.4): configuración, petición y respuesta del contrato, caché, margen de gracia y lo que ve
 // el agente. Sigue docs/contrato-cobro.md apartado por apartado. Sin internet: servidor de validación local.
-import { readFileSync } from 'node:fs'
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as z from 'zod'
 import { CustomAdapter, type CustomBillingInput } from '../src/billing/custom.js'
 import { PolarAdapter } from '../src/billing/polar.js'
-import { build } from '../src/cli/build.js'
 import { parseConfig } from '../src/core/config.js'
 import { defineTool } from '../src/core/define-tool.js'
 import { createMcpServer, serverBilling } from '../src/generate/mcp-server.js'
@@ -118,19 +114,6 @@ describe('configuración del cobro propio (§3.1)', () => {
     const polar = { provider: 'polar', organizationId: '3f2b8c1e-7a4d-4e9b-9c2a-1d5e6f7a8b9c', checkoutUrl: 'https://example.com/buy', price: STRIPE.price, sandbox: false } as const
     expect(serverBilling(polar).adapter).toBeInstanceOf(PolarAdapter)
     expect(serverBilling({ ...SETTINGS, sandbox: false }).adapter).toBeInstanceOf(CustomAdapter)
-  })
-
-  it('provisional hasta el 4.2b: build se detiene con un mensaje claro, sin generar textos que digan Polar', async () => {
-    const fixtures = join(import.meta.dirname, 'fixtures')
-    const dir = await mkdtemp(join(fixtures, '.tmp-custom-'))
-    try {
-      await cp(join(fixtures, 'minimal'), dir, { recursive: true })
-      const config = JSON.parse(readFileSync(join(dir, 'ax.config.json'), 'utf8'))
-      await writeFile(join(dir, 'ax.config.json'), JSON.stringify({ ...config, billing: SETTINGS }))
-      await expect(build({ cwd: dir })).rejects.toThrow(/todavía no sabe generar.*custom/)
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
   })
 })
 

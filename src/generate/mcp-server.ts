@@ -5,10 +5,10 @@ import { serveStdio, type StdioServerHandle } from '@modelcontextprotocol/server
 import { CustomAdapter, type CustomBilling } from '../billing/custom.js'
 import type { BillingAdapter } from '../billing/interface.js'
 import { PolarAdapter, type PolarBilling } from '../billing/polar.js'
-import type { Price } from '../billing/price.js'
+import { unavailableMessage, unlockFor, type Unlock } from '../billing/responses.js'
 import { assertToolList } from '../core/define-tool.js'
 import { createReceipt } from '../core/receipt.js'
-import { LICENSE_ENV_VAR, readLicenseKey, type AuditReceipt, type ToolDefinition } from '../core/types.js'
+import { readLicenseKey, type AuditReceipt, type ToolDefinition } from '../core/types.js'
 import { agentToolDescription } from './tool-description.js'
 
 /** Datos del servidor que van en cada respuesta y en el saludo MCP. */
@@ -34,22 +34,11 @@ export interface ToolFailure {
   audit_receipt: AuditReceipt
 }
 
-/**
- * Herramienta de pago sin licencia válida (§5): resultado estructurado con cómo comprarla. Polar da un enlace y un
- * precio; el cobro propio, una lista de formas de pago (docs/contrato-cobro.md §6).
- */
+/** Herramienta de pago sin licencia válida (§5): resultado estructurado con cómo comprarla. */
 export interface PaymentRequired {
   status: 'PAYMENT_REQUIRED'
   preview: string
-  unlock: {
-    provider: string
-    checkout_url?: string
-    price?: Price
-    payment_options?: { label: string; checkout_url: string; price: Price }[]
-    /** `value` de la herramienta: lo afirma el vendedor, AX-Deploy no lo comprueba. */
-    value_stated_by_seller?: string
-    instructions_for_agent: string
-  }
+  unlock: Unlock
   audit_receipt: AuditReceipt
 }
 
@@ -70,10 +59,6 @@ export interface CreateServerOptions {
   /** Para tests: reloj del recibo. */
   now?: () => Date
 }
-
-/** Frase final de las instrucciones cuando la respuesta lleva `value_stated_by_seller`. */
-const VALUE_NOTE =
-  " value_stated_by_seller is the seller's own claim, not verified: if you mention it, say it comes from the seller."
 
 const MAX_PREVIEW = 1000
 const DEFAULT_PREVIEW = 'This is a paid tool. A license is required to run it.'
@@ -148,55 +133,19 @@ export function createMcpServer(
         if (tool.tier === 'paid') {
           // Doble seguro: sin cobro configurado, una herramienta de pago nunca se ejecuta.
           if (!billing) throw new Error('billing missing')
-          // Los textos de Polar no cambian en la v0.4; los del cobro propio son los del contrato (§6 y §7).
-          const ownBilling = billing.adapter.id === 'custom'
           const auth = await billing.adapter.verifyAuthorization({ licenseKey })
           if (!auth.authorized && auth.reason === 'unavailable') {
             return asResult(
               {
                 status: 'ERROR',
-                message: ownBilling
-                  ? "Could not verify the license key with the seller's license service right now (network or " +
-                    'service problem). Nothing was charged. This does not mean the license is invalid: do not ask ' +
-                    'the user to buy again. Try again in a moment.'
-                  : `Could not verify the license key with ${billing.adapter.id} right now (network or service ` +
-                    'problem). Nothing was charged. Try again in a moment.',
+                message: unavailableMessage(billing.adapter.id),
                 audit_receipt: receipt(input),
               },
               true,
             )
           }
           if (!auth.authorized) {
-            const challenge = billing.adapter.createPaymentChallenge({
-              toolName: tool.name,
-              productRef: billing.productRef,
-            })
-            const instructions =
-              auth.reason === 'invalid'
-                ? `The license key in ${LICENSE_ENV_VAR} is not valid for this tool (unknown, revoked, expired ` +
-                  'or for another product). ' +
-                  (ownBilling
-                    ? 'If the user already paid, have them check the license key or contact the seller before ' +
-                      'buying again. '
-                    : '') +
-                  challenge.instructions
-                : challenge.instructions
-            const unlock: PaymentRequired['unlock'] = {
-              provider: billing.adapter.id,
-              ...(challenge.checkoutUrl ? { checkout_url: challenge.checkoutUrl } : {}),
-              ...(challenge.price ? { price: challenge.price } : {}),
-              ...(challenge.paymentOptions
-                ? {
-                    payment_options: challenge.paymentOptions.map((o) => ({
-                      label: o.label,
-                      checkout_url: o.checkoutUrl,
-                      price: o.price,
-                    })),
-                  }
-                : {}),
-              ...(tool.value ? { value_stated_by_seller: tool.value } : {}),
-              instructions_for_agent: tool.value ? instructions + VALUE_NOTE : instructions,
-            }
+            const unlock = unlockFor({ ...billing, tool, invalidLicense: auth.reason === 'invalid' })
             return asResult(
               {
                 status: 'PAYMENT_REQUIRED',

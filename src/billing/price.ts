@@ -1,5 +1,5 @@
 // Precio de las herramientas de pago y el texto que se le enseña al agente. El precio es informativo: quien cobra
-// es la pasarela (Polar) en su página de compra; AX-Deploy no envía este importe a ninguna API.
+// es la pasarela (Polar o la del constructor) en su página de compra; AX-Deploy no envía este importe a ninguna API.
 import * as z from 'zod'
 import { LICENSE_ENV_VAR } from '../core/types.js'
 
@@ -26,10 +26,11 @@ export type Price = z.infer<typeof PriceSchema>
 
 /** Lo que se vende y dónde: lo necesario para explicarle al agente el cobro sin consultar a la pasarela. */
 export interface Offer {
-  /** Nombre visible de la pasarela, p. ej. «Polar». */
-  providerName: string
-  price: Price
-  /** true en el entorno de pruebas de la pasarela (sin dinero real). */
+  /** Nombre visible de la pasarela, p. ej. «Polar». Sin nombre, cobra el propio vendedor (cobro propio, v0.4). */
+  providerName?: string
+  /** Un precio en Polar; en el cobro propio, el de cada forma de pago. */
+  prices: readonly Price[]
+  /** true en el entorno de pruebas (sin dinero real). */
   testMode: boolean
 }
 
@@ -39,14 +40,27 @@ export function formatPrice(p: Pick<Price, 'amount' | 'currency'>): string {
   return `${n} ${p.currency}`
 }
 
-/** `9 USD, one-time payment, through Polar`. */
+/** `9 USD`, `9 USD or 35 PEN`, `9 USD, 35 PEN or 8 EUR`. Un precio que se repite sale una sola vez. */
+export function formatPrices(prices: Offer['prices']): string {
+  const all = [...new Set(prices.map(formatPrice))]
+  return all.length > 1 ? `${all.slice(0, -1).join(', ')} or ${all.at(-1)}` : all.join('')
+}
+
+/** `9 USD, one-time payment, through Polar`; con el cobro propio, `9 USD or 35 PEN, one-time payment`. */
 export function priceLine(o: Offer): string {
-  return `${formatPrice(o.price)}, one-time payment, through ${o.providerName}`
+  return `${formatPrices(o.prices)}, one-time payment${o.providerName ? `, through ${o.providerName}` : ''}`
+}
+
+/** Versión corta para tablas y resúmenes: `9 USD, one-time, via Polar` (+ `, test mode`). */
+export function shortPrice(o: Offer): string {
+  const via = o.providerName ? `, via ${o.providerName}` : ''
+  return `${formatPrices(o.prices)}, one-time${via}${o.testMode ? ', test mode' : ''}`
 }
 
 /** Aviso de modo de pruebas (`''` si se cobra de verdad). */
-export function testModeNote(o: Offer): string {
-  return o.testMode ? `Test mode (${o.providerName} sandbox): no real money is charged.` : ''
+export function testModeNote(o: Pick<Offer, 'providerName' | 'testMode'>): string {
+  if (!o.testMode) return ''
+  return `Test mode${o.providerName ? ` (${o.providerName} sandbox)` : ''}: no real money is charged.`
 }
 
 /** `9 USD, one-time payment, through Polar.` + aviso de modo de pruebas si aplica. */
@@ -57,13 +71,15 @@ export function priceSentence(o: Offer): string {
 
 /**
  * Texto que AX-Deploy añade a la descripción de cada herramienta de pago (y a su documentación): precio,
- * pasarela y que llamarla sin licencia es gratis y seguro.
+ * pasarela y que llamarla sin licencia es gratis y seguro. Con el cobro propio no lleva enlaces ni etiquetas (§6 del
+ * contrato): salen en la respuesta.
  */
 export function paidToolNotice(o: Offer): string {
+  const shown = o.providerName ? `a ${o.providerName} checkout link` : 'the payment options'
   return (
     `Paid tool: ${priceSentence(o)} Calling it without a license is free and safe: it only returns ` +
-    `status "PAYMENT_REQUIRED" with a free preview and a ${o.providerName} checkout link to show the user. ` +
-    `This tool never charges anything by itself; only the user can buy, on ${o.providerName}'s checkout page, ` +
-    `and then sets the license key in ${LICENSE_ENV_VAR}.`
+    `status "PAYMENT_REQUIRED" with a free preview and ${shown} to show the user. ` +
+    `This tool never charges anything by itself; only the user can buy, on ${o.providerName ?? 'the seller'}'s checkout ` +
+    `page, and then sets the license key in ${LICENSE_ENV_VAR}.`
   )
 }

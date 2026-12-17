@@ -4,11 +4,12 @@
 // la expansión de contexto). Es una convención de facto; la documentada es la de Mintlify
 // (https://mintlify.com/docs/ai/llmstxt): un archivo con toda la documentación en Markdown y, si se escribe a mano,
 // un H1 con el nombre. Ver docs/decisiones.md, paso 3.6.
-import { PolarAdapter } from '../billing/polar.js'
+import { unlockFor } from '../billing/responses.js'
 import type { ToolAnnotations } from '../core/types.js'
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
-import { describeParams, paidNoticeFor, polarOnly, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
+import { describeParams, paidNoticeFor, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
 import { installLines, problemIndex, problemLine, tierLabel } from './intent.js'
+import { serverBilling } from './mcp-server.js'
 
 /** Explica las anotaciones MCP en palabras (son pistas declaradas por el autor, no garantías). */
 export function annotationNotes(a: ToolAnnotations | undefined): string[] {
@@ -38,7 +39,7 @@ const RECEIPT_EXAMPLE = {
 export function llmsFullTxt(config: AxConfig, tools: readonly ToolInfo[]): string {
   const notice = testPaymentsNotice(config.billing, tools)
   const price = priceSentenceFor(config.billing)
-  const billing = polarOnly(config.billing)
+  const { billing } = config
   const paidTools = tools.filter((t) => t.tier === 'paid')
   const receipt = { ...RECEIPT_EXAMPLE, ruleset_version: config.rulesetVersion, package_version: config.version }
   const lines: string[] = [
@@ -114,19 +115,11 @@ export function llmsFullTxt(config: AxConfig, tools: readonly ToolInfo[]): strin
   )
   if (paidTools.length && billing) {
     const first = paidTools[0]!
-    const challenge = new PolarAdapter(billing).createPaymentChallenge({
-      toolName: first.name,
-      productRef: billing.checkoutUrl,
-    })
     const example = {
       status: 'PAYMENT_REQUIRED',
       preview: '<short free summary>',
-      unlock: {
-        provider: 'polar',
-        checkout_url: challenge.checkoutUrl,
-        price: challenge.price,
-        instructions_for_agent: challenge.instructions,
-      },
+      // La misma pieza que usa el servidor: el ejemplo copia la respuesta real.
+      unlock: unlockFor({ ...serverBilling(billing), tool: first }),
       audit_receipt: { ...receipt, tool: first.name },
     }
     lines.push(
@@ -143,12 +136,24 @@ export function llmsFullTxt(config: AxConfig, tools: readonly ToolInfo[]): strin
       JSON.stringify(example, null, 2),
       '```',
       '',
-      'Show the price and `unlock.checkout_url` to the user and follow `unlock.instructions_for_agent`. The tool',
-      'never charges anything by itself; only the user can buy, on the checkout page. Never invent a license key.',
+      ...(billing.provider === 'custom'
+        ? [
+            'Show every option in `unlock.payment_options` (label, price and link) to the user, let them choose and',
+            'follow `unlock.instructions_for_agent`. The tool never charges anything by itself; only the user can buy,',
+            "on the seller's checkout page. Never invent a license key.",
+          ]
+        : [
+            'Show the price and `unlock.checkout_url` to the user and follow `unlock.instructions_for_agent`. The tool',
+            'never charges anything by itself; only the user can buy, on the checkout page. Never invent a license key.',
+          ]),
       'After buying, the user sets the key and restarts the MCP server (see Install).',
       '',
-      'The license is checked with Polar\'s public license validation endpoint: no secret token is stored in this',
-      'package.',
+      ...(billing.provider === 'custom'
+        ? ["The license is checked with the seller's license service: this package needs no secret token."]
+        : [
+            'The license is checked with Polar\'s public license validation endpoint: no secret token is stored in this',
+            'package.',
+          ]),
       '',
     )
   }

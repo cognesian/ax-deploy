@@ -5,7 +5,16 @@ import { existsSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import * as p from '@clack/prompts'
+import type * as z from 'zod'
+import { CustomBillingSchema, MAX_PAYMENT_OPTIONS, PaymentOptionSchema } from '../billing/custom.js'
+import { PriceSchema } from '../billing/price.js'
 import { AxConfigSchema, CONFIG_FILE, parseConfig, type AxConfig, type AxConfigInput } from '../core/config.js'
+
+/** Precio tal como se escribe en el asistente: siempre pago único. */
+interface PriceAnswer {
+  amount: number
+  currency: string
+}
 
 /** Respuestas del asistente. Solo datos públicos: `init` nunca pide un token ni una clave. */
 export interface InitAnswers {
@@ -24,7 +33,14 @@ export interface InitAnswers {
     checkoutUrl: string
     benefitId?: string
     sandbox?: boolean
-    price: { amount: number; currency: string }
+    price: PriceAnswer
+  }
+  /** Si hay herramientas de pago y cobra el propio constructor (docs/contrato-cobro.md §4). No se mezcla con `polar`. */
+  custom?: {
+    productId: string
+    validateUrl: string
+    paymentOptions: { label: string; checkoutUrl: string; price: PriceAnswer }[]
+    sandbox?: boolean
   }
 }
 
@@ -38,6 +54,12 @@ export interface InitResult {
 
 /** Nombre del servidor en el registro: la parte sin ámbito del nombre npm (`@a/b` → `b`). */
 const serverPart = (name: string) => name.split('/').pop() ?? name
+
+const oneTimePrice = (a: PriceAnswer) => ({
+  amount: a.amount,
+  currency: a.currency.trim().toUpperCase(),
+  type: 'one_time' as const,
+})
 
 /** Convierte las respuestas en un `ax.config.json` validado (lanza un error legible si algo no cuadra). */
 export function configFromAnswers(a: InitAnswers): AxConfig {
@@ -55,7 +77,19 @@ export function configFromAnswers(a: InitAnswers): AxConfig {
       checkoutUrl: a.polar.checkoutUrl.trim(),
       ...(a.polar.benefitId?.trim() ? { benefitId: a.polar.benefitId.trim() } : {}),
       ...(a.polar.sandbox ? { sandbox: true } : {}),
-      price: { amount: a.polar.price.amount, currency: a.polar.price.currency.trim().toUpperCase(), type: 'one_time' },
+      price: oneTimePrice(a.polar.price),
+    }
+  } else if (a.custom) {
+    raw.billing = {
+      provider: 'custom',
+      productId: a.custom.productId.trim(),
+      validateUrl: a.custom.validateUrl.trim(),
+      paymentOptions: a.custom.paymentOptions.map((o) => ({
+        label: o.label.trim(),
+        checkoutUrl: o.checkoutUrl.trim(),
+        price: oneTimePrice(o.price),
+      })),
+      ...(a.custom.sandbox ? { sandbox: true } : {}),
     }
   }
   return parseConfig(raw)
@@ -80,6 +114,9 @@ function configFile(a: InitAnswers, config: AxConfig): Record<string, unknown> {
     if (a.polar?.sandbox) b.sandbox = true
     b.price = config.billing.price
     out.billing = b
+  } else if (config.billing) {
+    const { sandbox, ...rest } = config.billing
+    out.billing = { ...rest, ...(sandbox ? { sandbox } : {}) }
   }
   return out
 }
@@ -96,6 +133,9 @@ export function toolsTemplate(withPaid: boolean): string {
     handler: async ({ name }) => ({ message: \`Hello, \${name}! This is the premium answer.\` }),
     // Free summary shown next to PAYMENT_REQUIRED. Never reveal what you sell here.
     preview: ({ name }) => \`A premium greeting for \${name} is ready.\`,
+    // Optional: why it is worth paying, in one line (max. 200 characters). Write something the buyer can check, not
+    // "the best tool ever". It is shown only with PAYMENT_REQUIRED, marked as your own claim.
+    // value: 'Includes the steps to fix each problem, so you do not have to look them up one by one.',
   }),`
     : ''
   return `import { defineTool } from 'ax-deploy'
@@ -165,7 +205,78 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** Importe con punto decimal y hasta dos decimales (9, 9.5, 9.50). */
 const PRICE_AMOUNT = /^\d+(\.\d{1,2})?$/
 
-/** Asistente interactivo (§4): nombre, descripción, qué es gratis y qué de pago, producto de Polar. */
+/** Primer error de un esquema Zod, o `undefined` si el valor es bueno. */
+function problem(schema: z.ZodType, value: unknown): string | undefined {
+  const r = schema.safeParse(value)
+  return r.success ? undefined : (r.error.issues[0]?.message ?? 'Valor no válido.')
+}
+
+/** Precio y moneda: las dos mismas preguntas para Polar y para cada forma de pago propia. */
+async function askPrice(amountMessage: string, currencyMessage: string): Promise<PriceAnswer> {
+  const amount = answer(
+    await p.text({
+      message: amountMessage,
+      validate: (v) =>
+        PRICE_AMOUNT.test((v ?? '').trim()) && Number(v) > 0
+          ? problem(PriceSchema.shape.amount, Number(v))
+          : 'Un número mayor que 0, con hasta dos decimales.',
+    }),
+  )
+  const currency = answer(
+    await p.text({
+      message: currencyMessage,
+      initialValue: 'USD',
+      validate: (v) => (/^[A-Za-z]{3}$/.test((v ?? '').trim()) ? undefined : 'Tres letras, p. ej. USD o EUR.'),
+    }),
+  )
+  return { amount: Number(amount.trim()), currency }
+}
+
+/** Preguntas del cobro propio (docs/contrato-cobro.md §4). No llama a ninguna dirección: solo mira cómo están escritas. */
+async function askCustomBilling(packageName: string): Promise<NonNullable<InitAnswers['custom']>> {
+  const { productId: ProductId, validateUrl: ValidateUrl } = CustomBillingSchema.shape
+  const { label: Label, checkoutUrl: CheckoutUrl } = PaymentOptionSchema.shape
+  p.log.message('Solo datos públicos. No pegues aquí ninguna clave de Stripe, MercadoPago ni de ningún servicio.')
+  const productId = answer(
+    await p.text({
+      message: 'Identificador del producto',
+      initialValue: packageName,
+      validate: (v) => problem(ProductId, (v ?? '').trim()),
+    }),
+  )
+  const validateUrl = answer(
+    await p.text({
+      message: 'Dirección que comprueba las licencias',
+      validate: (v) => problem(ValidateUrl, (v ?? '').trim()),
+    }),
+  )
+  const paymentOptions: NonNullable<InitAnswers['custom']>['paymentOptions'] = []
+  do {
+    const n = `Forma de pago ${paymentOptions.length + 1}`
+    const used = new Set(paymentOptions.map((o) => o.label.trim().toLowerCase()))
+    const label = answer(
+      await p.text({
+        message: `${n} · Etiqueta`,
+        placeholder: 'Tarjeta (Stripe), USD',
+        validate: (v) =>
+          problem(Label, v ?? '') ??
+          (used.has((v ?? '').trim().toLowerCase()) ? 'Ya hay otra forma de pago con esa etiqueta.' : undefined),
+      }),
+    )
+    const checkoutUrl = answer(
+      await p.text({ message: `${n} · Enlace de pago`, validate: (v) => problem(CheckoutUrl, (v ?? '').trim()) }),
+    )
+    const price = await askPrice(`${n} · Precio (pago único)`, `${n} · Moneda`)
+    paymentOptions.push({ label, checkoutUrl, price })
+  } while (
+    paymentOptions.length < MAX_PAYMENT_OPTIONS &&
+    answer(await p.confirm({ message: '¿Añadir otra forma de pago?', initialValue: false }))
+  )
+  const sandbox = answer(await p.confirm({ message: '¿Son enlaces de prueba, sin dinero real?', initialValue: false }))
+  return { productId, validateUrl, paymentOptions, sandbox }
+}
+
+/** Asistente interactivo (§4): nombre, descripción, si habrá herramientas de pago y cómo se cobran. */
 export async function runInitWizard(dir: string, opts: { force?: boolean } = {}): Promise<InitResult> {
   const cwd = resolve(dir)
   if (existsSync(join(cwd, CONFIG_FILE)) && !opts.force) {
@@ -194,11 +305,26 @@ export async function runInitWizard(dir: string, opts: { force?: boolean } = {})
   const license = answer(
     await p.text({ message: 'Licencia del paquete (SPDX)', initialValue: 'MIT', validate: (v) => (v ? undefined : 'Obligatoria.') }),
   )
-  const paid = answer(
-    await p.confirm({ message: '¿Tendrás herramientas de pago (cobradas con Polar)?', initialValue: false }),
-  )
+  const paid = answer(await p.confirm({ message: '¿Tendrás herramientas de pago?', initialValue: false }))
   const answers: InitAnswers = { name, description, githubUser, license }
-  if (paid) {
+  const provider = paid
+    ? answer(
+        await p.select({
+          message: '¿Cómo vas a cobrar?',
+          options: [
+            { value: 'polar', label: 'Polar', hint: 'listo para usar: cobra, entrega la licencia y la comprueba' },
+            {
+              value: 'custom',
+              label: 'Mi propio cobro',
+              hint: 'Stripe, MercadoPago u otro; necesitas una dirección que compruebe licencias',
+            },
+          ],
+          initialValue: 'polar',
+        }),
+      )
+    : undefined
+  if (provider === 'custom') answers.custom = await askCustomBilling(name.trim())
+  if (provider === 'polar') {
     p.note(
       'Solo datos públicos. No pegues aquí ningún token de Polar.\n' +
         'organizationId: Polar → Settings → General.\n' +
@@ -223,25 +349,13 @@ export async function runInitWizard(dir: string, opts: { force?: boolean } = {})
         validate: (v) => (!v || UUID.test(v) ? undefined : 'Debe ser un UUID o quedar vacío.'),
       }),
     )
-    const amount = answer(
-      await p.text({
-        message: 'Precio (pago único), p. ej. 9 o 9.50',
-        validate: (v) => (PRICE_AMOUNT.test((v ?? '').trim()) && Number(v) > 0 ? undefined : 'Un número mayor que 0, con hasta dos decimales.'),
-      }),
-    )
-    const currency = answer(
-      await p.text({
-        message: 'Moneda (código ISO 4217)',
-        initialValue: 'USD',
-        validate: (v) => (/^[A-Za-z]{3}$/.test((v ?? '').trim()) ? undefined : 'Tres letras, p. ej. USD o EUR.'),
-      }),
-    )
+    const price = await askPrice('Precio (pago único), p. ej. 9 o 9.50', 'Moneda (código ISO 4217)')
     answers.polar = {
       organizationId,
       checkoutUrl,
       sandbox,
       ...(benefitId ? { benefitId } : {}),
-      price: { amount: Number(amount.trim()), currency },
+      price,
     }
   }
   const r = await writeInitFiles(cwd, answers, opts)

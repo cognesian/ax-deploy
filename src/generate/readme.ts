@@ -1,5 +1,5 @@
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
-import { describeParams, paidNoticeFor, polarOnly, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
+import { buyLines, describeParams, paidNoticeFor, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
 import { installLines, problemIndex, problemLine, tierLabel } from './intent.js'
 
 /**
@@ -9,7 +9,8 @@ import { installLines, problemIndex, problemLine, tierLabel } from './intent.js'
 export function readmeMd(config: AxConfig, tools: readonly ToolInfo[]): string {
   const notice = testPaymentsNotice(config.billing, tools)
   const price = priceSentenceFor(config.billing)
-  const billing = polarOnly(config.billing)
+  const ownBilling = config.billing?.provider === 'custom'
+  const buy = buyLines(config.billing)
   const lines: string[] = [
     `# ${config.title ?? config.name}`,
     '',
@@ -49,14 +50,20 @@ export function readmeMd(config: AxConfig, tools: readonly ToolInfo[]): string {
       '## Paid tools',
       '',
       ...(price ? [`Price: ${price}`, ''] : []),
-      ...(billing ? [`Buy a license: ${billing.checkoutUrl}`, ''] : []),
+      ...(buy.length ? [...buy, ''] : []),
       `Set your license key in the \`${LICENSE_ENV_VAR}\` environment variable of the MCP server and restart it.`,
-      'Without a valid key, paid tools return `status: "PAYMENT_REQUIRED"` with the price and the checkout link.',
+      ownBilling
+        ? 'Without a valid key, paid tools return `status: "PAYMENT_REQUIRED"` with these payment options.'
+        : 'Without a valid key, paid tools return `status: "PAYMENT_REQUIRED"` with the price and the checkout link.',
       'Calling a paid tool without a license is free and safe: the tool never charges anything by itself; only you',
       'can buy, on the checkout page.',
       '',
-      'The license is checked with Polar\'s public license validation endpoint: no secret token is stored in',
-      'this package.',
+      ...(ownBilling
+        ? ["The license is checked with the seller's license service: this package needs no secret token."]
+        : [
+            'The license is checked with Polar\'s public license validation endpoint: no secret token is stored in',
+            'this package.',
+          ]),
       '',
     )
   }

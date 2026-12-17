@@ -66,7 +66,9 @@ describe('init', () => {
         price: { amount: 9, currency: 'USD', type: 'one_time' },
       },
     })
-    expect(readFileSync(join(dir, 'ax.tools.ts'), 'utf8')).toContain("tier: 'paid'")
+    const template = readFileSync(join(dir, 'ax.tools.ts'), 'utf8')
+    expect(template).toContain("tier: 'paid'")
+    expect(template).toMatch(/^ +\/\/ value: '.+',$/m) // ejemplo comentado: nadie publica una promesa sin querer
 
     await expect(writeInitFiles(dir, answers)).rejects.toThrow(/ya existe/)
     await writeFile(join(dir, 'ax.tools.ts'), '// mío\n')

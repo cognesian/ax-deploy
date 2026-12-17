@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as esbuild from 'esbuild'
 import { loadConfig, type AxConfig } from '../core/config.js'
 import { assistedKits, type KitCheck } from '../generate/altas.js'
-import { polarOnly, type ToolInfo } from '../generate/describe.js'
+import type { ToolInfo } from '../generate/describe.js'
 import { ALTAS_DIR, GLAMA_JSON_FILE, glamaKit, type GlamaCheck } from '../generate/glama.js'
 import { llmsFullTxt } from '../generate/llms-full.js'
 import { LLMS_FULL_FILE, llmsTxt } from '../generate/llms-txt.js'
@@ -154,8 +154,6 @@ const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`
 export async function build(opts: BuildOptions): Promise<BuildResult> {
   const cwd = resolve(opts.cwd)
   const config: AxConfig = await loadConfig(cwd)
-  // Antes de tocar la carpeta de salida: con el cobro propio, los textos llegan en el paso 4.2b.
-  polarOnly(config.billing)
   const toolsPath = resolve(cwd, config.toolsFile)
   if (!existsSync(toolsPath)) throw new Error(`No encuentro ${config.toolsFile} en ${cwd}.`)
 
@@ -165,7 +163,8 @@ export async function build(opts: BuildOptions): Promise<BuildResult> {
   if (paid.length > 0 && !config.billing) {
     throw new Error(
       `Hay herramientas de pago (${paid.join(', ')}) pero ax.config.json no tiene "billing". Añade los datos ` +
-        'públicos de Polar: provider, organizationId y checkoutUrl.',
+        'públicos de tu cobro. Con Polar: provider "polar", organizationId, checkoutUrl y price. Con tu propio cobro: ' +
+        'provider "custom", productId, validateUrl y paymentOptions.',
     )
   }
 
@@ -176,7 +175,7 @@ export async function build(opts: BuildOptions): Promise<BuildResult> {
   const entry = [
     `import tools from ${JSON.stringify(toolsPath)}`,
     `import { serve } from ${JSON.stringify(ownModule('generate/mcp-server'))}`,
-    // Solo datos públicos de Polar (ID de organización y enlace de compra): server.js corre en casa del comprador.
+    // Solo datos públicos del cobro (identificadores, direcciones y enlaces de compra): server.js corre en casa del comprador.
     `serve(tools, ${JSON.stringify(meta)}, ${JSON.stringify(paid.length > 0 ? config.billing : undefined) ?? 'undefined'})`,
   ].join('\n')
   let result: esbuild.BuildResult<{ metafile: true }>

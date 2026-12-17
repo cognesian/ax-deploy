@@ -42,9 +42,10 @@ function yamlString(s: string): string {
 export function skillDescription(config: AxConfig, tools: readonly ToolInfo[]): string {
   const paidNames = tools.filter((t) => t.tier === 'paid').map((t) => t.name)
   const short = shortPriceFor(config.billing)
+  const shown = config.billing?.provider === 'custom' ? 'the payment options' : 'a checkout link'
   const paidNote =
     paidNames.length && short
-      ? ` Paid: ${paidNames.join(', ')} (${short}); calling them without a license is free and only returns a checkout link.`
+      ? ` Paid: ${paidNames.join(', ')} (${short}); calling them without a license is free and only returns ${shown}.`
       : ''
   const head = config.description
   const tail = ` Use it through the MCP server ${config.name} (tools: ${tools.map((t) => t.name).join(', ')}).${paidNote}`
@@ -126,8 +127,16 @@ export function skillMd(config: AxConfig, tools: readonly ToolInfo[]): string {
       '',
       ...(price ? [`Price: ${price}`, ''] : []),
       `Paid tools need a license key in \`${LICENSE_ENV_VAR}\`. Without a valid key they return`,
-      '`status: "PAYMENT_REQUIRED"` with `unlock.price`, `unlock.checkout_url` and `unlock.instructions_for_agent`:',
-      'show the price and the link to the user and follow the instructions. Never invent a license key.',
+      ...(config.billing?.provider === 'custom'
+        ? [
+            '`status: "PAYMENT_REQUIRED"` with `unlock.payment_options` and `unlock.instructions_for_agent`: show every',
+            'option (label, price and link) to the user, let them choose and follow the instructions. Never invent a',
+            'license key.',
+          ]
+        : [
+            '`status: "PAYMENT_REQUIRED"` with `unlock.price`, `unlock.checkout_url` and `unlock.instructions_for_agent`:',
+            'show the price and the link to the user and follow the instructions. Never invent a license key.',
+          ]),
       '',
       'Calling a paid tool without a license is free and safe, so you do not need to ask the user first: it only',
       'returns `PAYMENT_REQUIRED`. The tool never charges anything by itself; only the user can buy, on the checkout',

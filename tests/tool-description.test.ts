@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Offer } from '../src/billing/price.js'
 import { MAX_AGENT_DESCRIPTION, agentToolDescription } from '../src/generate/tool-description.js'
 
-const offer: Offer = { providerName: 'Polar', price: { amount: 9, currency: 'USD', type: 'one_time' }, testMode: false }
+const offer: Offer = { providerName: 'Polar', prices: [{ amount: 9, currency: 'USD', type: 'one_time' }], testMode: false }
 
 describe('agentToolDescription', () => {
   it('sin problemas ni cobro, la descripción tal cual', () => {

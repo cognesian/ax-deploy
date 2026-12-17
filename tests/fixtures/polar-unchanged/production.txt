@@ -1,0 +1,604 @@
+========== README.md ==========
+# @cognesian/informe-web
+
+Informe de recursos externos.
+
+MCP server (stdio) published on npm as `@cognesian/informe-web` and in the Official MCP Registry as `io.github.cognesian/informe-web`.
+
+## What it solves
+
+Ask your AI agent in your own words; it picks the right tool:
+
+- "¿Mi web filtra la IP de sus visitantes?" → `quick_scan` (free)
+- "¿Cómo corrijo cada recurso externo?" → `full_report` (paid, 9.50 USD, one-time, via Polar)
+
+## Install
+
+### Claude Code
+
+```bash
+claude mcp add --transport stdio informe-web -- npx -y @cognesian/informe-web
+```
+
+To use it in all your projects, not only the current one, add `--scope user`:
+
+```bash
+claude mcp add --scope user --transport stdio informe-web -- npx -y @cognesian/informe-web
+```
+
+If you bought a license for the paid tools, pass it as the `AX_LICENSE_KEY` environment variable:
+
+```bash
+claude mcp add --env AX_LICENSE_KEY=<your-license-key> --transport stdio informe-web -- npx -y @cognesian/informe-web
+```
+
+Check it: `claude mcp list` shows `informe-web` with its connection status, and `/mcp` inside Claude Code
+lists its tools.
+
+After `claude mcp add`, start a new Claude Code session: the tools of a newly added MCP server are not loaded into a session that was already open.
+
+Then ask in your own words, for example:
+
+- "¿Mi web filtra la IP de sus visitantes?"
+- "¿Cómo corrijo cada recurso externo?"
+
+### Other MCP clients
+
+Clients configured with an `mcpServers` JSON block:
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@cognesian/informe-web"
+      ]
+    }
+  }
+}
+```
+
+With a license key for the paid tools:
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@cognesian/informe-web"
+      ],
+      "env": {
+        "AX_LICENSE_KEY": "<your-license-key>"
+      }
+    }
+  }
+}
+```
+
+### Run it with npx
+
+```bash
+npx -y @cognesian/informe-web
+```
+
+This starts the MCP server over stdio: it waits for an MCP client on standard input and prints nothing by
+itself. MCP clients run this command for you with the configuration above; nothing else needs to be
+installed. Requires Node.js 22.12 or newer.
+
+## Tools
+
+| Tool | Tier | What it does |
+|---|---|---|
+| `quick_scan` | free | Lista los dominios externos. |
+| `full_report` | paid, 9.50 USD, one-time, via Polar | Informe completo. |
+
+### quick_scan
+
+- `url` (string, uri, required)
+
+Example input:
+
+```json
+{"url":"https://www.example.eu"}
+```
+
+### full_report
+
+Paid tool: 9.50 USD, one-time payment, through Polar. Calling it without a license is free and safe: it only returns status "PAYMENT_REQUIRED" with a free preview and a Polar checkout link to show the user. This tool never charges anything by itself; only the user can buy, on Polar's checkout page, and then sets the license key in AX_LICENSE_KEY.
+
+- `url` (string, uri, required): Página a revisar.
+
+Example input:
+
+```json
+{"url":"https://example.com"}
+```
+
+## Paid tools
+
+Price: 9.50 USD, one-time payment, through Polar.
+
+Buy a license: https://example.com/checkout/informe
+
+Set your license key in the `AX_LICENSE_KEY` environment variable of the MCP server and restart it.
+Without a valid key, paid tools return `status: "PAYMENT_REQUIRED"` with the price and the checkout link.
+Calling a paid tool without a license is free and safe: the tool never charges anything by itself; only you
+can buy, on the checkout page.
+
+The license is checked with Polar's public license validation endpoint: no secret token is stored in
+this package.
+
+## Audit receipt
+
+Every response includes `audit_receipt`: `input_hash` (SHA-256 of the input as canonical JSON, RFC 8785),
+`ruleset_version`, `timestamp_utc`, `tool` and `package_version`.
+
+## For AI agents
+
+`llms.txt` (short index by problem) and `llms-full.txt` (all the documentation in one file, with the JSON
+input schema of every tool and the response formats) are included in the package.
+
+## License
+
+MIT
+
+Third-party licenses of the bundled libraries: [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+Built with [AX-Deploy](https://www.npmjs.com/package/ax-deploy).
+
+
+========== SKILL.md ==========
+---
+name: informe-web
+description: "Informe de recursos externos. Use it when the user asks: \"¿Mi web filtra la IP de sus visitantes?\" \"¿Cómo corrijo cada recurso externo?\" Use it through the MCP server @cognesian/informe-web (tools: quick_scan, full_report). Paid: full_report (9.50 USD, one-time, via Polar); calling them without a license is free and only returns a checkout link."
+license: "MIT"
+---
+
+# @cognesian/informe-web
+
+Informe de recursos externos.
+
+## When to use
+
+Use this skill when the user wants to know or fix any of these, in any words or language:
+
+- "¿Mi web filtra la IP de sus visitantes?" → `quick_scan` (free)
+- "¿Cómo corrijo cada recurso externo?" → `full_report` (paid, 9.50 USD, one-time, via Polar)
+
+## Setup
+
+This skill uses the MCP server `@cognesian/informe-web` (stdio, started with `npx -y @cognesian/informe-web`). In Claude Code:
+
+```bash
+claude mcp add --transport stdio informe-web -- npx -y @cognesian/informe-web
+```
+
+With a license key for the paid tools:
+
+```bash
+claude mcp add --env AX_LICENSE_KEY=<your-license-key> --transport stdio informe-web -- npx -y @cognesian/informe-web
+```
+
+After `claude mcp add`, start a new Claude Code session: the tools of a newly added MCP server are not loaded into a session that was already open.
+
+## Tools
+
+### quick_scan (free)
+
+Use it to: Lista los dominios externos.
+
+- `url` (string, uri, required)
+
+Example:
+
+```json
+{"url":"https://www.example.eu"}
+```
+
+### full_report (paid)
+
+Use it to: Informe completo.
+
+Paid tool: 9.50 USD, one-time payment, through Polar. Calling it without a license is free and safe: it only returns status "PAYMENT_REQUIRED" with a free preview and a Polar checkout link to show the user. This tool never charges anything by itself; only the user can buy, on Polar's checkout page, and then sets the license key in AX_LICENSE_KEY.
+
+- `url` (string, uri, required): Página a revisar.
+
+Example:
+
+```json
+{"url":"https://example.com"}
+```
+
+## Responses
+
+Every response includes `audit_receipt`. Show it to the user when they need proof of what was checked.
+
+## Paid tools
+
+Price: 9.50 USD, one-time payment, through Polar.
+
+Paid tools need a license key in `AX_LICENSE_KEY`. Without a valid key they return
+`status: "PAYMENT_REQUIRED"` with `unlock.price`, `unlock.checkout_url` and `unlock.instructions_for_agent`:
+show the price and the link to the user and follow the instructions. Never invent a license key.
+
+Calling a paid tool without a license is free and safe, so you do not need to ask the user first: it only
+returns `PAYMENT_REQUIRED`. The tool never charges anything by itself; only the user can buy, on the checkout
+page.
+
+
+========== llms.txt ==========
+# @cognesian/informe-web
+
+> Informe de recursos externos.
+
+MCP server over stdio, started with `npx -y @cognesian/informe-web`. Add it to Claude Code:
+
+```bash
+claude mcp add --transport stdio informe-web -- npx -y @cognesian/informe-web
+```
+
+Every response includes an `audit_receipt` (SHA-256 of the canonical input, ruleset version, UTC timestamp, tool and package version).
+
+### Problems it solves
+
+- "¿Mi web filtra la IP de sus visitantes?" → `quick_scan` (free)
+- "¿Cómo corrijo cada recurso externo?" → `full_report` (paid, 9.50 USD, one-time, via Polar)
+
+### quick_scan (free)
+
+Lista los dominios externos.
+
+Input:
+
+- `url` (string, uri, required)
+
+Example input: `{"url":"https://www.example.eu"}`
+
+### full_report (paid)
+
+Informe completo.
+
+Paid tool: 9.50 USD, one-time payment, through Polar. Calling it without a license is free and safe: it only returns status "PAYMENT_REQUIRED" with a free preview and a Polar checkout link to show the user. This tool never charges anything by itself; only the user can buy, on Polar's checkout page, and then sets the license key in AX_LICENSE_KEY.
+
+Input:
+
+- `url` (string, uri, required): Página a revisar.
+
+Example input: `{"url":"https://example.com"}`
+
+### Paid tools
+
+Price: 9.50 USD, one-time payment, through Polar.
+
+Paid tools need a license key in the `AX_LICENSE_KEY` environment variable of the MCP server.
+Without a valid key they return `status: "PAYMENT_REQUIRED"` with a short free `preview`, `unlock.price` and
+`unlock.checkout_url`: show that link to the user. Calling a paid tool without a license is free and safe:
+the tool never charges anything by itself.
+
+Buy a license: https://example.com/checkout/informe
+
+## Docs
+
+- [Full documentation](llms-full.txt): everything in one file: install examples, every tool with its JSON input schema, response formats and paid tools
+- [README](README.md): the same, for humans
+- [Agent skill](skills/informe-web/SKILL.md): when to use this server, as an Agent Skill
+
+
+========== llms-full.txt ==========
+# @cognesian/informe-web
+
+> Informe de recursos externos.
+
+All the documentation of this MCP server in one file, for AI agents. Short index: `llms.txt`.
+
+## Overview
+
+- npm package: `@cognesian/informe-web` (version 1.2.3), run with `npx -y @cognesian/informe-web`
+- Official MCP Registry: `io.github.cognesian/informe-web`
+- Transport: stdio (local MCP server; it runs on the user's computer)
+- Repository: https://github.com/cognesian/informe-web
+- License: MIT
+- Tools: `quick_scan` (free), `full_report` (paid, 9.50 USD, one-time, via Polar)
+
+## Problems it solves
+
+- "¿Mi web filtra la IP de sus visitantes?" → `quick_scan` (free)
+- "¿Cómo corrijo cada recurso externo?" → `full_report` (paid, 9.50 USD, one-time, via Polar)
+
+## Install
+
+### Claude Code
+
+```bash
+claude mcp add --transport stdio informe-web -- npx -y @cognesian/informe-web
+```
+
+To use it in all your projects, not only the current one, add `--scope user`:
+
+```bash
+claude mcp add --scope user --transport stdio informe-web -- npx -y @cognesian/informe-web
+```
+
+If you bought a license for the paid tools, pass it as the `AX_LICENSE_KEY` environment variable:
+
+```bash
+claude mcp add --env AX_LICENSE_KEY=<your-license-key> --transport stdio informe-web -- npx -y @cognesian/informe-web
+```
+
+Check it: `claude mcp list` shows `informe-web` with its connection status, and `/mcp` inside Claude Code
+lists its tools.
+
+After `claude mcp add`, start a new Claude Code session: the tools of a newly added MCP server are not loaded into a session that was already open.
+
+Then ask in your own words, for example:
+
+- "¿Mi web filtra la IP de sus visitantes?"
+- "¿Cómo corrijo cada recurso externo?"
+
+### Other MCP clients
+
+Clients configured with an `mcpServers` JSON block:
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@cognesian/informe-web"
+      ]
+    }
+  }
+}
+```
+
+With a license key for the paid tools:
+
+```json
+{
+  "mcpServers": {
+    "informe-web": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@cognesian/informe-web"
+      ],
+      "env": {
+        "AX_LICENSE_KEY": "<your-license-key>"
+      }
+    }
+  }
+}
+```
+
+### Run it with npx
+
+```bash
+npx -y @cognesian/informe-web
+```
+
+This starts the MCP server over stdio: it waits for an MCP client on standard input and prints nothing by
+itself. MCP clients run this command for you with the configuration above; nothing else needs to be
+installed. Requires Node.js 22.12 or newer.
+
+## Tools
+
+### quick_scan (free)
+
+Lista los dominios externos.
+
+Use it when the user asks:
+
+- "¿Mi web filtra la IP de sus visitantes?"
+
+Behavior (hints declared by the author): Read-only: it does not modify anything. It contacts external systems (for example, the web).
+
+Input:
+
+- `url` (string, uri, required)
+
+Input JSON Schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "examples": [
+        "https://www.example.eu"
+      ]
+    }
+  },
+  "required": [
+    "url"
+  ]
+}
+```
+
+Example input:
+
+```json
+{"url":"https://www.example.eu"}
+```
+
+### full_report (paid, 9.50 USD, one-time, via Polar)
+
+Informe completo.
+
+Use it when the user asks:
+
+- "¿Cómo corrijo cada recurso externo?"
+
+Paid tool: 9.50 USD, one-time payment, through Polar. Calling it without a license is free and safe: it only returns status "PAYMENT_REQUIRED" with a free preview and a Polar checkout link to show the user. This tool never charges anything by itself; only the user can buy, on Polar's checkout page, and then sets the license key in AX_LICENSE_KEY.
+
+Input:
+
+- `url` (string, uri, required): Página a revisar.
+
+Input JSON Schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Página a revisar."
+    }
+  },
+  "required": [
+    "url"
+  ]
+}
+```
+
+Example input:
+
+```json
+{"url":"https://example.com"}
+```
+
+## Responses
+
+Each call returns `structuredContent` and the same JSON as text, for clients that only read text.
+
+Success:
+
+```json
+{
+  "result": "<what the tool returns>",
+  "audit_receipt": {
+    "tool": "<tool name>",
+    "input_hash": "<SHA-256 of the input as canonical JSON (RFC 8785), 64 hex characters>",
+    "ruleset_version": "1",
+    "timestamp_utc": "<ISO 8601 UTC time>",
+    "package_version": "1.2.3"
+  }
+}
+```
+
+Error (`isError: true`): the tool could not finish its work.
+
+```json
+{
+  "status": "ERROR",
+  "message": "<what went wrong>",
+  "audit_receipt": {
+    "tool": "<tool name>",
+    "input_hash": "<SHA-256 of the input as canonical JSON (RFC 8785), 64 hex characters>",
+    "ruleset_version": "1",
+    "timestamp_utc": "<ISO 8601 UTC time>",
+    "package_version": "1.2.3"
+  }
+}
+```
+
+`audit_receipt` lets the user prove what was checked: same input, same `input_hash`.
+
+## Paid tools
+
+Price: 9.50 USD, one-time payment, through Polar.
+
+Paid tools: `full_report`. They need a license key in the
+`AX_LICENSE_KEY` environment variable of the MCP server.
+
+Calling a paid tool without a license is free and safe, so you do not need to ask the user first: it is not
+an error (`isError` is not set) and it only returns this, with a short free `preview`:
+
+```json
+{
+  "status": "PAYMENT_REQUIRED",
+  "preview": "<short free summary>",
+  "unlock": {
+    "provider": "polar",
+    "checkout_url": "https://example.com/checkout/informe",
+    "price": {
+      "amount": 9.5,
+      "currency": "USD",
+      "type": "one_time"
+    },
+    "instructions_for_agent": "Nothing was charged: this tool never charges by itself. Price: 9.50 USD, one-time payment, through Polar. Show this link to the user; only they can buy, on the Polar checkout page. After buying, Polar gives them a license key: save it in the AX_LICENSE_KEY environment variable of this MCP server and restart the MCP server."
+  },
+  "audit_receipt": {
+    "tool": "full_report",
+    "input_hash": "<SHA-256 of the input as canonical JSON (RFC 8785), 64 hex characters>",
+    "ruleset_version": "1",
+    "timestamp_utc": "<ISO 8601 UTC time>",
+    "package_version": "1.2.3"
+  }
+}
+```
+
+Show the price and `unlock.checkout_url` to the user and follow `unlock.instructions_for_agent`. The tool
+never charges anything by itself; only the user can buy, on the checkout page. Never invent a license key.
+After buying, the user sets the key and restarts the MCP server (see Install).
+
+The license is checked with Polar's public license validation endpoint: no secret token is stored in this
+package.
+
+Built with AX-Deploy (https://www.npmjs.com/package/ax-deploy).
+
+
+========== github-mcp-registry ==========
+**Onboarding request: io.github.cognesian/informe-web**
+
+- Registry name: `io.github.cognesian/informe-web`
+- Version: 1.2.3 (active and latest in the Official MCP Registry)
+- Package: npm `@cognesian/informe-web`, stdio transport (`npx -y @cognesian/informe-web`)
+- Auth: none to install; paid tools return PAYMENT_REQUIRED with a checkout link and unlock with a license key in `AX_LICENSE_KEY`
+- Repository: https://github.com/cognesian/informe-web
+- License: MIT
+- Description: Informe de recursos externos.
+
+Verify in the Official MCP Registry:
+
+```bash
+curl -s "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.cognesian%2Finforme-web/versions/latest"
+```
+
+========== servidor MCP ==========
+quick_scan:
+Lista los dominios externos.
+
+Problems it solves:
+- ¿Mi web filtra la IP de sus visitantes?
+
+full_report:
+Informe completo.
+
+Problems it solves:
+- ¿Cómo corrijo cada recurso externo?
+
+Paid tool: 9.50 USD, one-time payment, through Polar. Calling it without a license is free and safe: it only returns status "PAYMENT_REQUIRED" with a free preview and a Polar checkout link to show the user. This tool never charges anything by itself; only the user can buy, on Polar's checkout page, and then sets the license key in AX_LICENSE_KEY.
+
+{
+  "status": "PAYMENT_REQUIRED",
+  "preview": "Detectados 4 recursos externos.",
+  "unlock": {
+    "provider": "polar",
+    "checkout_url": "https://example.com/checkout/informe",
+    "price": {
+      "amount": 9.5,
+      "currency": "USD",
+      "type": "one_time"
+    },
+    "instructions_for_agent": "Nothing was charged: this tool never charges by itself. Price: 9.50 USD, one-time payment, through Polar. Show this link to the user; only they can buy, on the Polar checkout page. After buying, Polar gives them a license key: save it in the AX_LICENSE_KEY environment variable of this MCP server and restart the MCP server."
+  },
+  "audit_receipt": {
+    "tool": "full_report",
+    "input_hash": "5dc5c505a79bfc2eb22d0e45eff415c6ecf0c965c3d53d6e3e02c1bda74b0927",
+    "ruleset_version": "1",
+    "timestamp_utc": "2026-12-17T10:00:00.000Z",
+    "package_version": "1.2.3"
+  }
+}

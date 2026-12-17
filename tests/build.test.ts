@@ -274,9 +274,9 @@ describe('descripción de SKILL.md', () => {
 describe('aviso de pagos de prueba', () => {
   const paid = [{ tier: 'free' as const }, { tier: 'paid' as const }]
   it('solo aparece con herramientas de pago y Polar sandbox', () => {
-    expect(testPaymentsNotice({ sandbox: true }, paid)).toMatch(/^DEMO WITH TEST PAYMENTS/)
-    expect(testPaymentsNotice({ sandbox: false }, paid)).toBeUndefined()
+    expect(testPaymentsNotice({ provider: 'polar', sandbox: true }, paid)).toMatch(/^DEMO WITH TEST PAYMENTS/)
+    expect(testPaymentsNotice({ provider: 'polar', sandbox: false }, paid)).toBeUndefined()
     expect(testPaymentsNotice(undefined, paid)).toBeUndefined()
-    expect(testPaymentsNotice({ sandbox: true }, [{ tier: 'free' }])).toBeUndefined()
+    expect(testPaymentsNotice({ provider: 'polar', sandbox: true }, [{ tier: 'free' }])).toBeUndefined()
   })
 })

@@ -5,12 +5,15 @@ import * as z from 'zod'
 import { LICENSE_ENV_VAR, ONE_LINE } from '../core/types.js'
 import type { Authorization, BillingAdapter, PaymentChallenge } from './interface.js'
 import { LICENSE_TIMEOUT_MS, LicenseVerifier, type LicenseCheck } from './license-check.js'
-import { PriceSchema } from './price.js'
+import { PriceSchema, testModeNote, type Offer } from './price.js'
 
 /** Versión del contrato que habla este paquete (§5 del contrato). */
 export const CONTRACT_VERSION = 1
 /** Nombre fijo con el que se identifica la consulta. */
 export const LICENSE_USER_AGENT = 'ax-deploy-license-check/1'
+
+/** Formas de pago que admite un producto (§3.1). */
+export const MAX_PAYMENT_OPTIONS = 5
 
 /** Dirección pública `https`, sin espacios y sin usuario ni contraseña. */
 const publicHttpsUrl = (field: string) =>
@@ -24,7 +27,8 @@ const publicHttpsUrl = (field: string) =>
       error: `${field} no puede llevar usuario ni contraseña: viaja dentro del paquete y lo puede leer cualquiera.`,
     })
 
-const PaymentOptionSchema = z.strictObject({
+/** Una forma de pago. La usa también `init` para comprobar cada respuesta al momento. */
+export const PaymentOptionSchema = z.strictObject({
   /** Lo que lee el usuario para elegir, p. ej. «Tarjeta (Stripe), USD». */
   label: z
     .string('label es obligatorio: es lo que lee el usuario para elegir.')
@@ -51,13 +55,18 @@ export const CustomBillingSchema = z.strictObject({
   paymentOptions: z
     .array(PaymentOptionSchema, 'paymentOptions es obligatorio: una lista con 1 a 5 formas de pago.')
     .min(1, 'paymentOptions necesita al menos una forma de pago.')
-    .max(5, 'paymentOptions admite como mucho 5 formas de pago.')
+    .max(MAX_PAYMENT_OPTIONS, `paymentOptions admite como mucho ${MAX_PAYMENT_OPTIONS} formas de pago.`)
     .refine((a) => new Set(a.map((o) => o.label.toLowerCase())).size === a.length, 'Hay etiquetas (label) repetidas.'),
   /** true si los enlaces son de prueba: solo añade el aviso. */
   sandbox: z.boolean().default(false),
 })
 export type CustomBillingInput = z.input<typeof CustomBillingSchema>
 export type CustomBilling = z.output<typeof CustomBillingSchema>
+
+/** Lo que se vende con esta configuración: los precios de todas las formas de pago, sin nombre de pasarela. */
+export function customOffer(b: Pick<CustomBilling, 'paymentOptions' | 'sandbox'>): Offer {
+  return { prices: b.paymentOptions.map((o) => o.price), testMode: b.sandbox }
+}
 
 /** Lo mínimo para entender cualquier respuesta (§5.2). Los demás campos se ignoran. */
 const AnswerSchema = z.looseObject({ contract: z.literal(CONTRACT_VERSION), valid: z.boolean() })
@@ -96,12 +105,17 @@ export class CustomAdapter implements BillingAdapter {
     this.#verifier = new LicenseVerifier({ check: (key) => this.#check(key), now: this.#now, capCacheAtExpiry: true })
   }
 
+  get offer(): Offer {
+    return customOffer(this.#settings)
+  }
+
   createPaymentChallenge(): PaymentChallenge {
+    const test = testModeNote(this.offer)
     return {
       paymentOptions: this.#settings.paymentOptions,
       instructions:
         'Nothing was charged: this tool never charges by itself. ' +
-        (this.#settings.sandbox ? 'Test mode: no real money is charged. ' : '') +
+        (test ? `${test} ` : '') +
         'Show the user every payment option (label, price and link) and let them choose; only they can buy, on the ' +
         "seller's checkout page. After buying, the seller gives them a license key: save it in the " +
         `${LICENSE_ENV_VAR} environment variable of this MCP server and restart the MCP server.`,
