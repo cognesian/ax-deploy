@@ -40,6 +40,20 @@ function fakeFetch(respond: () => Response | Promise<Response>) {
   }) as typeof fetch
   return { f, calls }
 }
+/** Respuestas reales de Polar, copiadas el 2026-12-17 de su entorno de pruebas (docs/decisiones.md, paso 4.5). */
+const REAL = {
+  /** Licencia inventada. Igual con las versiones 2026-04, 2026-10 y 2027-01. */
+  licenseNotFound: { error: 'ResourceNotFound', detail: 'Not found' },
+  /** Versión de la API retirada o desconocida. */
+  versionGone: { detail: 'Not Found' },
+  /** Falta un dato obligatorio en la pregunta. */
+  validationError: {
+    error: 'RequestValidationError',
+    detail: [{ type: 'missing', loc: ['body', 'organization_id'], msg: 'Field required', input: { key: 'X' } }],
+  },
+  /** Dirección que no existe. */
+  methodNotAllowed: { detail: 'Method Not Allowed' },
+}
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
@@ -72,19 +86,55 @@ describe('PolarAdapter', () => {
   })
 
   it.each([
-    ['404 (no existe, revocada, caducada…)', () => json(404, { error: 'ResourceNotFound', detail: 'Not found' }), 'invalid'],
-    ['422 (formato no aceptado)', () => json(422, { detail: [] }), 'invalid'],
+    ['404 de licencia (no existe, revocada, caducada…)', () => json(404, REAL.licenseNotFound), 'invalid'],
+    ['404 de versión retirada', () => json(404, REAL.versionGone), 'unavailable'],
+    ['404 sin cuerpo', () => new Response(null, { status: 404 }), 'unavailable'],
+    ['404 con una página web', () => new Response('<html>', { status: 404 }), 'unavailable'],
+    ['404 con un JSON que no es un objeto', () => json(404, null), 'unavailable'],
+    ['422 (no entiende la pregunta)', () => json(422, REAL.validationError), 'unavailable'],
+    ['405 (dirección que no existe)', () => json(405, REAL.methodNotAllowed), 'unavailable'],
+    ['ResourceNotFound con otro código', () => json(500, REAL.licenseNotFound), 'unavailable'],
     ['429 (límite de peticiones)', () => json(429, {}), 'unavailable'],
     ['500', () => json(500, {}), 'unavailable'],
     ['respuesta que no es JSON', () => new Response('<html>', { status: 200 }), 'unavailable'],
     ['JSON inesperado', () => json(200, { hola: 1 }), 'unavailable'],
-    ['estado distinto de granted', () => json(200, granted({ status: 'revoked' })), 'invalid'],
+    ['estado revoked', () => json(200, granted({ status: 'revoked' })), 'invalid'],
+    ['estado disabled', () => json(200, granted({ status: 'disabled' })), 'invalid'],
+    ['estado que no conocemos', () => json(200, granted({ status: 'otro' })), 'unavailable'],
+    ['caducidad que no se entiende', () => json(200, granted({ expires_at: 'mañana' })), 'unavailable'],
     ['otra organización', () => json(200, granted({ organization_id: '44444444-4444-4444-8444-444444444444' })), 'invalid'],
     ['caducada', () => json(200, granted({ expires_at: '2020-01-01T00:00:00Z' })), 'invalid'],
     ['sin red', () => Promise.reject(new TypeError('fetch failed')), 'unavailable'],
   ] as const)('%s → %s', async (_name, respond, reason) => {
     const a = new PolarAdapter(SETTINGS, { fetch: fakeFetch(respond).f })
     await expect(a.verifyAuthorization({ licenseKey: 'KEY' })).resolves.toEqual({ authorized: false, tier: 'free', reason })
+  })
+
+  it.each([
+    ['404 de versión retirada', () => json(404, REAL.versionGone)],
+    ['422', () => json(422, REAL.validationError)],
+  ])('a quien ya pagó, un %s no le corta la herramienta: hay margen de gracia', async (_name, broken) => {
+    let t = 1_000_000
+    let respond = () => json(200, granted())
+    const a = new PolarAdapter(SETTINGS, { fetch: fakeFetch(() => respond()).f, now: () => t })
+    const ask = () => a.verifyAuthorization({ licenseKey: 'K' })
+    await expect(ask()).resolves.toMatchObject({ authorized: true })
+    respond = broken
+    t += 2 * 60 * 60 * 1000
+    await expect(ask()).resolves.toMatchObject({ authorized: true })
+    // Pasadas 24 horas, «no se pudo comprobar»: nunca «no vale», que pediría pagar otra vez.
+    t += 23 * 60 * 60 * 1000
+    await expect(ask()).resolves.toMatchObject({ authorized: false, reason: 'unavailable' })
+  })
+
+  it('el 404 de licencia sí corta la gracia al instante', async () => {
+    let t = 1_000_000
+    let respond = () => json(200, granted())
+    const a = new PolarAdapter(SETTINGS, { fetch: fakeFetch(() => respond()).f, now: () => t })
+    await a.verifyAuthorization({ licenseKey: 'K' })
+    respond = () => json(404, REAL.licenseNotFound)
+    t += 2 * 60 * 60 * 1000
+    await expect(a.verifyAuthorization({ licenseKey: 'K' })).resolves.toMatchObject({ reason: 'invalid' })
   })
 
   it('rechaza una licencia de otro beneficio si benefitId está configurado', async () => {
@@ -312,16 +362,19 @@ describe('con Polar la respuesta es idéntica a la de la 0.3.0', () => {
   }
 
   it('sin licencia, con una que no vale y si Polar no contesta', async () => {
-    expect(await text(() => json(404, {}))).toBe(locked(BUY))
-    expect(await text(() => json(404, {}), 'K')).toBe(locked(INVALID + BUY))
-    expect(await text(() => json(500, {}), 'K')).toBe(
+    expect(await text(() => json(404, REAL.licenseNotFound))).toBe(locked(BUY))
+    expect(await text(() => json(404, REAL.licenseNotFound), 'K')).toBe(locked(INVALID + BUY))
+    const unverified =
       '{"status":"ERROR","message":"Could not verify the license key with polar right now (network or service problem). ' +
-        `Nothing was charged. Try again in a moment.",${RECEIPT}`,
-    )
+      `Nothing was charged. Try again in a moment.",${RECEIPT}`
+    expect(await text(() => json(500, {}), 'K')).toBe(unverified)
+    // Desde la 0.4.0, también con un 404 que no es de la licencia y con un 422: antes decían «no vale» y cómo comprar.
+    expect(await text(() => json(404, REAL.versionGone), 'K')).toBe(unverified)
+    expect(await text(() => json(422, REAL.validationError), 'K')).toBe(unverified)
   })
 
   it('con value solo se añaden la afirmación del vendedor y la frase final', async () => {
-    expect(await text(() => json(404, {}), undefined, 'Incluye los pasos.')).toBe(
+    expect(await text(() => json(404, REAL.licenseNotFound), undefined, 'Incluye los pasos.')).toBe(
       locked(
         `${BUY} value_stated_by_seller is the seller's own claim, not verified: if you mention it, say it comes from the seller.`,
         '"value_stated_by_seller":"Incluye los pasos.",',

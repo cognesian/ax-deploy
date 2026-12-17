@@ -1215,3 +1215,113 @@ Formato: fecha · decisión · fuente consultada (URL).
 - 2026-12-17 · **`SECURITY.md` y `.github/dependabot.yml` también en este repositorio** (Armando), hechos con el mismo generador
   que usan los constructores (`src/generate/repo-kit.ts`). Dependabot vigila npm y las acciones de GitHub, así que también
   avisará de las versiones fijadas en `ci.yml`.
+
+### Paso 4.5 · Cambios de versión de la API de Polar (SPEC §14.5)
+
+**Decisión de Armando, 2026-12-17: la opción 3 (no fijar versión y vigilar automáticamente) y el arreglo del adaptador, los
+dos en la 0.4.0.** Debajo, la investigación y las opciones tal como se le presentaron; al final, cómo se ha hecho.
+
+**Lo que dice Polar, leído el 2026-12-17**
+
+- **Cómo funciona:** hay tres versiones a la vez. *Next* (en preparación, puede cambiar), *Current* (la vigente, congelada) y
+  *Deprecated* (la anterior, congelada). Cada trimestre avanzan un puesto y la *Deprecated* se retira ·
+  https://polar.sh/docs/api-reference/versioning
+- **Cuánto dura:** unos 9 meses, pero 3 son como *Next*. Ya estable, dura **unos 6 meses**. Si fijásemos hoy la vigente
+  (2026-10), se retiraría **en abril de 2027**; la 2027-01, en julio de 2027.
+- **Qué pasa al retirarla:** Polar contesta **404** a quien la pida. Comprobado pidiendo la 2026-01, ya retirada, con una
+  licencia inventada.
+- **Si no se indica versión,** Polar usa la vigente. Es lo que hacemos. Polar recomienda fijarla «en toda integración en
+  producción»; su plan para actualizar supone que puedes cambiar tu programa a tiempo, y un paquete ya instalado en otro
+  ordenador no lo controlamos.
+- **Próximo cambio:** la 2027-01 pasa a ser la vigente el **11 de enero de 2027** · https://polar.sh/docs/changelog/api.
+  La página de versiones dice «la primera semana»: manda la fecha concreta.
+
+**Qué cambia en enero en lo que usamos: nada que nos rompa**
+
+Comparadas las tres especificaciones (2026-04, 2026-10 y 2027-01), en el endpoint de validación ·
+https://polar.sh/docs/api-reference/customer-portal/license-keys/validate ·
+https://polar.sh/docs/openapi/2026-10.openapi.json · https://polar.sh/docs/openapi/2027-01.openapi.json
+
+- **Igual:** la dirección, que no pide clave, los datos que enviamos (`key`, `organization_id`, `benefit_id`), los cuatro que
+  leemos (`status`, `organization_id`, `benefit_id`, `expires_at`) y el 404 de «esta licencia no vale».
+- **Nuevo, y lo ignoramos:** la respuesta dice de qué pedido o suscripción sale la licencia, y se puede preguntar por
+  identificadores propios.
+- **Más estricto:** ya no admite campos vacíos (`null`) al preguntar. No enviamos ninguno.
+- **Sin probar:** una licencia buena con la 2027-01 (hace falta una de prueba). Con una inventada contesta igual que hoy.
+
+**Un fallo nuestro que ha salido al mirarlo**
+
+Nuestro adaptador entiende **cualquier 404 o 422 de Polar como «la licencia no vale»** (`src/billing/polar.ts`). Pero Polar
+tiene dos 404 distintos (comprobado en el entorno de pruebas y en producción):
+
+| Motivo del 404 | Qué contesta Polar |
+|---|---|
+| La licencia no vale | `{"error":"ResourceNotFound","detail":"Not found"}` |
+| La versión pedida no existe o se retiró | `{"detail":"Not Found"}` |
+
+Con el segundo pediríamos **pagar otra vez a quien ya pagó**, y perdería el margen de gracia. Hoy no puede pasar por la
+versión, porque no pedimos ninguna; pasaría si fijásemos una, o si Polar moviera la dirección y contestase un 404 así. El 422
+es parecido: con cuatro licencias raras (vacía, muy corta, de 512 letras y con emojis) Polar contestó 404; el 422 salió al
+faltar un dato en la pregunta. Significa «no entiendo la pregunta», no «la licencia no vale».
+
+**Opción 1 · No fijar versión y vigilar a mano**
+
+- *Cómo:* seguimos igual. Cada trimestre, antes del cambio, alguien lee las novedades de Polar.
+- *A favor:* nada que programar. Los paquetes instalados no caducan.
+- *En contra:* depende de acordarse.
+- *Riesgo para quien ya lo tiene instalado:* **bajo, pero de golpe.** Si Polar cambia algo de lo que usamos, falla en todos los
+  paquetes el mismo día, y quizá nos enteremos por un comprador.
+
+**Opción 2 · Fijar la versión**
+
+- *Cómo:* cada paquete pide siempre la misma versión (cabecera `Polar-Version`).
+- *A favor:* es lo que recomienda Polar. Mientras dure, sus cambios no nos afectan.
+- *En contra:* cada paquete nace con fecha de caducidad, de 6 meses como mucho. Cada trimestre habría que sacar versión de
+  AX-Deploy, todos los constructores republicar y todos sus compradores actualizar.
+- *Riesgo para quien ya lo tiene instalado:* **alto y seguro.** Al retirarse la versión, la herramienta deja de funcionar para
+  quien pagó y no actualizó. Con el código de hoy, además, le pediría pagar otra vez.
+- *Variante:* si la versión fijada ya no existe, preguntar sin versión. Evita el corte, pero al retirarse queda igual que la
+  opción 1, con más código.
+
+**Opción 3 · No fijar versión y vigilar con una comprobación automática**
+
+- *Cómo:* una tarea en GitHub Actions, **una vez por semana**, descarga las especificaciones públicas de Polar (la vigente y la
+  siguiente) y compara solo lo que usamos con una copia guardada. También pregunta en el entorno de pruebas por una licencia
+  inventada. Si algo cambia, falla y GitHub avisa por correo. Semanal y no trimestral, porque *Next* cambia durante el
+  trimestre: así el aviso llega hasta 3 meses antes.
+- *A favor:* no depende de la memoria, no necesita claves, ni servidor, ni un LLM. Los paquetes instalados no caducan.
+- *En contra:* es una pieza más que mantener. Solo avisa: decidir y arreglar sigue siendo cosa nuestra. GitHub la apaga tras 60
+  días sin actividad en el repositorio ·
+  https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule. No prueba una
+  licencia buena, porque habría que guardar una.
+- *Riesgo para quien ya lo tiene instalado:* **bajo, y con aviso.** Un cambio que nos rompa seguiría llegando a todos los
+  paquetes a la vez, pero habría semanas para publicar el arreglo. Quien no actualice se quedaría sin la herramienta.
+
+**Recomendación: la opción 3, más un arreglo pequeño en el adaptador**
+
+1. **No fijar versión.** Cambia una caducidad segura por una rotura improbable y anunciada.
+2. **Vigilancia semanal,** en una tarea aparte de los tests, para que un cambio de Polar no ponga en rojo nuestro badge.
+3. **Arreglar el adaptador:** «no vale» solo si Polar contesta el 404 de licencias (`ResourceNotFound`). Cualquier otro 404 o
+   un 422 pasa a ser «no se pudo comprobar»: hay margen de gracia y nunca se pide pagar otra vez. Es la misma idea que ya
+   aprobó Armando para el cobro propio. Cambia lo que dice el SPEC §14.1 («en Polar, un 404 sí significa no vale»). Conviene con
+   cualquiera de las tres opciones y solo protege a los paquetes construidos desde entonces, así que debería entrar en la 0.4.0.
+
+**¿Encaja con el Radar? Sí, como su primera pieza, sin construir el Radar ahora**
+
+- Es la misma idea: mirar una fuente, comparar con lo último que vimos, avisar, y que decida una persona.
+- El Radar («Ecosystem Radar», SPEC §2) sigue fuera de la v0.4. Esto vigilaría **solo Polar**, sin preparar nada para otros.
+- Polar es el caso fácil, porque publica sus cambios en un formato que una máquina compara sin dudas. Glama, HOL, AllMCPs o la
+  documentación de cada cliente son sobre todo páginas de texto: darían falsas alarmas y necesitan su propio diseño.
+- Cuando llegue el Radar, esta comprobación pasaría a ser una de sus fuentes.
+
+**Cómo se ha hecho el arreglo del adaptador** (`src/billing/polar.ts`)
+
+- «No vale» con el 404 cuyo cuerpo dice `"error": "ResourceNotFound"`. Cualquier otro 404 (versión retirada, vacío, una página
+  web), un 422, un 405 o un 500 es «no se pudo comprobar».
+- Un 200 bien formado que dice que la licencia está revocada, desactivada, caducada o es de otra organización o beneficio sigue
+  siendo «no vale»: es una respuesta que se entiende. Un estado que no conocemos o una fecha que no se lee pasan a ser «no se
+  pudo comprobar»; antes eran «no vale». Estados conocidos: `granted`, `revoked` y `disabled` (`LicenseKeyStatus` en
+  https://polar.sh/docs/openapi/2027-01.openapi.json, leído el 2026-12-17).
+- Los tests usan las respuestas reales copiadas ese día. Comprobado además contra el entorno de pruebas de Polar: licencia
+  inventada → «no vale»; la misma pregunta con la versión retirada 2026-01 → «no se pudo comprobar».
+- Las fotos de `tests/fixtures/polar-unchanged/` no cambian: enseñan la respuesta sin licencia, que ni pregunta a Polar.

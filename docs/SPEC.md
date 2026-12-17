@@ -327,15 +327,16 @@ y Armando lo aprueba antes de programar.** Diseño: [contrato-cobro.md](contrato
   (no se pudo preguntar).
 - **«El servicio no responde» nunca se confunde con «no ha pagado».** Solo es `invalid` si la dirección lo dice de forma
   expresa en una respuesta válida según el contrato. Todo lo demás (sin red, tiempo agotado, error, página no encontrada
-  o respuesta que no se entiende) es `unavailable`. Es más estricto que en Polar, donde un 404 sí significa «no vale»:
-  en una dirección cualquiera, un 404 puede ser solo una URL mal escrita.
+  o respuesta que no se entiende) es `unavailable`: un 404 puede ser solo una URL mal escrita.
+- **En Polar, la misma regla** (Armando, 2026-12-17): de sus errores, solo significa «no vale» su 404 de licencia
+  (`"error": "ResourceNotFound"`). Cualquier otro 404, un 422 o una respuesta que no se entiende es `unavailable`. Si
+  contesta bien pero la licencia está revocada, desactivada, caducada o es de otro producto, sigue siendo `invalid`.
 - **Tiempo de espera y caché como en Polar** (`src/billing/polar.ts`): 10 segundos de espera; se recuerda 1 hora un
   «vale» y 10 minutos un «no vale»; `unavailable` no se recuerda, salvo la pausa del margen de gracia.
 - **Margen de gracia de 24 horas** (Armando, 2026-12-16): si una licencia ya fue confirmada como válida y después la
   dirección no contesta (`unavailable`), la herramienta sigue funcionando hasta 24 horas desde la última confirmación. Solo
   en memoria y solo para `unavailable`, nunca si la dirección contesta `valid: false`. En gracia, tras un fallo no se vuelve a
-  preguntar en 60 segundos (Armando, 2026-12-17). Vale también para Polar: es el único
-  cambio en su comprobación.
+  preguntar en 60 segundos (Armando, 2026-12-17). Vale también para Polar.
 - **Ningún secreto en el paquete**, ni campo de configuración donde pegarlo.
 
 Puntos que estaban abiertos, resueltos por Armando el 2026-12-16:
@@ -381,9 +382,16 @@ A partir de `docs/portero.md`, para constructores:
 
 ### 14.5 Cambios de versión de la API de Polar
 
-Polar cambia de versión de API cada trimestre; el próximo cambio es en enero de 2027. Hoy nuestro adaptador no indica
-versión, así que recibe siempre la vigente. Hay que decidir cómo vigilarlo, sabiendo que fijar una versión también tiene
-coste: duran unos 9 meses y, una vez retirada, los paquetes ya instalados dejarían de validar (`docs/portero.md`).
+Polar cambia de versión de API cada trimestre; el próximo cambio es el 11 de enero de 2027 y no rompe lo que usamos.
+Decidido por Armando el 2026-12-17 (opciones y motivos en `docs/decisiones.md`, paso 4.5):
+
+- **No se fija versión.** El adaptador recibe siempre la vigente. Una versión fijada se retira a los 6 meses, como mucho,
+  de ser la vigente, y los paquetes ya instalados dejarían de validar.
+- **Vigilancia automática semanal** en GitHub Actions, aparte del CI, sin secretos y de solo lectura: compara lo que usamos
+  de las especificaciones públicas de Polar (la vigente y la siguiente) con una copia guardada, y pregunta en su entorno de
+  pruebas por una licencia inventada. Si algo cambia, falla y GitHub avisa. Solo avisa: qué hacer lo decide una persona.
+- **Solo vigila Polar.** Encaja con el Radar como futura fuente, pero el Radar sigue fuera de la v0.4.
+- **El adaptador distingue «no vale» de «no se pudo comprobar»** (§14.1).
 
 ## 15. Plan de construcción v0.4
 
@@ -391,7 +399,7 @@ coste: duran unos 9 meses y, una vez retirada, los paquetes ya instalados dejar�
 - **4.2 Adaptador genérico e `init`** (§14.2), y margen de gracia también en Polar (§14.1).
 - **4.3 Guía «Trae tu propio cobro»** (§14.3).
 - **4.4 Calidad** (§14.4).
-- **4.5 Polar:** decidir cómo vigilar sus cambios de versión (§14.5).
+- **4.5 Polar:** arreglo del adaptador (§14.1) y vigilancia de sus cambios de versión (§14.5).
 - **4.6 Prueba final v0.4:** los tests prueban el adaptador genérico contra un servidor de validación de prueba;
   `rgpd-asset-check` sigue con Polar y sigue funcionando; publicación de la 0.4.0 con la confirmación de Armando.
 

@@ -348,7 +348,8 @@ Un añadido: si `valid_until` llega antes de 1 hora, el «vale» se recuerda sol
   cambian: en gracia, el adaptador contesta `authorized: true`.
 - `price.ts`: `Offer` tendrá que admitir varios precios. Los textos de Polar deben quedar idénticos, y un test lo
   comprobará.
-- `polar.ts`: el margen de gracia, y nada más. Su configuración, su petición y cómo interpreta la respuesta no cambian. Hoy,
+- `polar.ts`: el margen de gracia. Su configuración y su petición no cambian. Cómo interpreta los errores sí cambió después, por
+  decisión de Armando del 2026-12-17 (`docs/SPEC.md` §14.1): un 404 que no es de la licencia y un 422 ya no son «no vale». Hoy,
   pasada la hora de caché, un fallo de Polar ya bloquea la herramienta.
 - Adaptador nuevo, junto al de Polar. La caché y la gracia deberían ser una sola pieza común, para que los dos se comporten
   igual.
