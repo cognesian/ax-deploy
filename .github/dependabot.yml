@@ -6,6 +6,14 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Major versions we stay on for now. Minor and patch updates still arrive.
+    ignore:
+      # We support Node 22: newer types would let us use things that Node 22 does not have.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # The project is pinned to TypeScript 5 (AGENTS.md, "Stack").
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   # Actions used in .github/workflows
   - package-ecosystem: "github-actions"
     directory: "/"

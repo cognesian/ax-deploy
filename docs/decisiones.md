@@ -1325,3 +1325,30 @@ faltar un dato en la pregunta. Significa «no entiendo la pregunta», no «la li
 - Los tests usan las respuestas reales copiadas ese día. Comprobado además contra el entorno de pruebas de Polar: licencia
   inventada → «no vale»; la misma pregunta con la versión retirada 2026-01 → «no se pudo comprobar».
 - Las fotos de `tests/fixtures/polar-unchanged/` no cambian: enseñan la respuesta sin licencia, que ni pregunta a Polar.
+
+**Cómo se ha hecho la vigilancia** (`scripts/polar-watch.ts`, `.github/workflows/polar-watch.yml`)
+
+- **Cuándo:** los lunes a las 7:17 UTC, y a mano desde Actions → Polar watch → Run workflow. Solo lectura, sin secretos y sin
+  instalar librerías. Es un workflow aparte, así que no toca el badge de los tests.
+- **Qué compara** (copia en `scripts/polar-watch.snapshot.json`): la dirección, si pide clave, los datos obligatorios, los 3 que
+  enviamos, los 4 que leemos, el 404 de licencia, los códigos de respuesta y si Polar lo marca para retirar. No salta por
+  textos, por campos que no usamos ni porque deje de admitir `null` en lo que enviamos. Un test comprueba que vigila lo mismo que
+  usa el adaptador.
+- **De dónde lo lee:** la vigente, de https://api.polar.sh/openapi.json. Esa dirección da siempre la vigente aunque se pida otra
+  con `Polar-Version` (comprobado el 2026-12-17), así que la siguiente sale de
+  `https://polar.sh/docs/openapi/<versión>.openapi.json`. Al cambiar de trimestre, la versión nueva se compara con la última
+  guardada.
+- **«Ha cambiado» y «no se ha podido mirar» van por separado.** Un corte se intenta hasta tres veces. Si aun así no se puede
+  mirar, también falla: una vigilancia que calla cuando está ciega no sirve. Por eso puede saltar los primeros días de un
+  trimestre, si Polar tarda en publicar la versión siguiente.
+- **No cubre:** una licencia buena (habría que guardar una) ni cambios que Polar haga sin reflejarlos en su especificación, salvo
+  en la respuesta a la licencia inventada.
+- El script es TypeScript sin compilar: Node 24 lo ejecuta directamente · https://nodejs.org/api/typescript.html (2026-12-17). No
+  va en el paquete de npm, que solo lleva `dist`.
+
+**Dependabot en este repositorio** (Armando, 2026-12-17)
+
+- Ignora los saltos de versión mayor de `@types/node` (nos quedamos en Node 22) y de `typescript` (el proyecto fija la 5). Las
+  versiones menores y los parches siguen llegando. Opción `ignore` con `update-types` ·
+  https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference (2026-12-17).
+- Solo en este repositorio: el `dependabot.yml` que se genera para los constructores no cambia, porque ellos eligen sus versiones.

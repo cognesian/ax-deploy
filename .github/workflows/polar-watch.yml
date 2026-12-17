@@ -1,0 +1,58 @@
+# Vigila a Polar: mira cada semana si ha cambiado algo de lo que usa nuestro cobro (docs/SPEC.md §14.5).
+#
+# Compara con la copia de scripts/polar-watch.snapshot.json lo que usamos de dos versiones de la API de Polar: la vigente y
+# la siguiente, que se conoce hasta tres meses antes. Además pregunta, en el entorno de pruebas de Polar, por una licencia
+# inventada. No usa ningún secreto, no cambia nada y no publica nada: solo avisa.
+#
+# QUÉ HACER SI FALLA
+#
+# Abre la ejecución que ha fallado: el resumen dice qué ha pasado. Hay dos casos.
+#
+# 1. «Polar ha cambiado algo de lo que usamos»
+#    a. Mira en qué versión. Si es la SIGUIENTE, hay tiempo: se puede arreglar antes de que sea la vigente. Si es la
+#       VIGENTE, o la licencia inventada «sin pedir versión», puede estar afectando ya a los compradores: es urgente.
+#    b. Lee las novedades de Polar: https://polar.sh/docs/changelog/api
+#    c. Decide si nos afecta: compara el cambio con src/billing/polar.ts, que es lo único que habla con Polar.
+#       - No nos afecta: pasa al punto d.
+#       - Nos afecta: arregla src/billing/polar.ts de forma que entienda lo de antes y lo nuevo, y publica una versión de
+#         AX-Deploy. Los constructores tienen que reconstruir y publicar sus paquetes, y sus compradores actualizar: avísales.
+#    d. Guarda la copia nueva, revisa las diferencias y súbela con un commit que explique el cambio:
+#         node scripts/polar-watch.ts --update
+#         git diff scripts/polar-watch.snapshot.json
+#       No lo hagas antes de entender el cambio: apagaría la alarma sin arreglar nada.
+#
+# 2. «No se ha podido mirar»
+#    Polar no contestaba o ha movido una página. Vuelve a lanzarla a mano pasado un rato: Actions → Polar watch → Run
+#    workflow. Los primeros días de enero, abril, julio y octubre es normal que falte la versión siguiente recién
+#    estrenada: repite a la semana. Si sigue fallando, la dirección ha cambiado: corrígela en scripts/polar-watch.ts.
+#
+# SI DEJA DE EJECUTARSE
+#
+# GitHub apaga las tareas programadas de un repositorio público tras 60 días sin actividad. Se enciende otra vez en
+# Actions → Polar watch → Enable workflow. El aviso de fallo le llega a quien cambió por última vez la línea «cron», si
+# tiene activadas las notificaciones de Actions en su cuenta de GitHub.
+name: Polar watch
+
+on:
+  schedule:
+    # Los lunes a las 7:17 UTC. No a la hora en punto, que es cuando GitHub va más cargado.
+    - cron: '17 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Acciones fijadas a un commit, como en ci.yml.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Sin «npm ci»: el script no usa ninguna librería.
+      - run: node scripts/polar-watch.ts

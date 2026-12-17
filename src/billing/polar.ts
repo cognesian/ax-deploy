@@ -44,8 +44,11 @@ export function polarOffer(b: Pick<PolarBilling, 'price' | 'sandbox'>): Offer {
   return { providerName: POLAR_NAME, prices: [b.price], testMode: b.sandbox }
 }
 
-/** Campos de la respuesta 200 que comprobamos (Polar devuelve más; se ignoran). */
-const ValidatedLicenseKeySchema = z.looseObject({
+/**
+ * Campos de la respuesta 200 que comprobamos (Polar devuelve más; se ignoran). Si añades uno, o envías otro dato, añádelo
+ * también a scripts/polar-watch.ts, que vigila si Polar los cambia.
+ */
+export const ValidatedLicenseKeySchema = z.looseObject({
   status: z.string(),
   organization_id: z.string(),
   benefit_id: z.string(),

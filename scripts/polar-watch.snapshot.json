@@ -1,0 +1,142 @@
+{
+  "2026-10": {
+    "endpoint": "POST /v1/customer-portal/license-keys/validate",
+    "deprecated": false,
+    "security": [],
+    "requiredParameters": [],
+    "request": {
+      "required": [
+        "key",
+        "organization_id"
+      ],
+      "fields": {
+        "key": {
+          "type": "string"
+        },
+        "organization_id": {
+          "type": "string",
+          "format": "uuid4"
+        },
+        "benefit_id": {
+          "type": "string",
+          "format": "uuid4"
+        }
+      }
+    },
+    "response": {
+      "alwaysPresent": [
+        "status",
+        "organization_id",
+        "benefit_id",
+        "expires_at"
+      ],
+      "fields": {
+        "status": {
+          "type": "string",
+          "const": "granted"
+        },
+        "organization_id": {
+          "type": "string",
+          "format": "uuid4"
+        },
+        "benefit_id": {
+          "type": "string",
+          "format": "uuid4"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "licenseNotFound": {
+      "error": {
+        "type": "string",
+        "const": "ResourceNotFound"
+      }
+    },
+    "statusCodes": [
+      "200",
+      "400",
+      "404",
+      "422"
+    ]
+  },
+  "2027-01": {
+    "endpoint": "POST /v1/customer-portal/license-keys/validate",
+    "deprecated": false,
+    "security": [],
+    "requiredParameters": [],
+    "request": {
+      "required": [
+        "key",
+        "organization_id"
+      ],
+      "fields": {
+        "key": {
+          "type": "string"
+        },
+        "organization_id": {
+          "type": "string",
+          "format": "uuid4"
+        },
+        "benefit_id": {
+          "type": "string",
+          "format": "uuid4"
+        }
+      }
+    },
+    "response": {
+      "alwaysPresent": [
+        "status",
+        "organization_id",
+        "benefit_id",
+        "expires_at"
+      ],
+      "fields": {
+        "status": {
+          "type": "string",
+          "const": "granted"
+        },
+        "organization_id": {
+          "type": "string",
+          "format": "uuid4"
+        },
+        "benefit_id": {
+          "type": "string",
+          "format": "uuid4"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "licenseNotFound": {
+      "error": {
+        "type": "string",
+        "const": "ResourceNotFound"
+      }
+    },
+    "statusCodes": [
+      "200",
+      "400",
+      "404",
+      "422"
+    ]
+  }
+}
