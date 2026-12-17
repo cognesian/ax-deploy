@@ -1119,3 +1119,39 @@ Formato: fecha · decisión · fuente consultada (URL).
   https://code.claude.com/docs/en/desktop (pestaña Code de Claude Desktop).
 - 2026-12-17 · **`npx ax-deploy test` ejecuta de verdad las herramientas gratis** con una entrada de ejemplo. El prompt pide
   al agente que avise antes si alguna envía, borra o cambia algo.
+
+### Paso 4.3 · Guía «Trae tu propio cobro» (SPEC §14.3)
+
+- 2026-12-17 · **`docs/cobro-propio.md` y `docs/own-billing.md`,** con el mismo contenido. Solo documentación: recetas y un
+  ejemplo marcado «no mantenido». Enlazadas desde los README y desde `init`, que enseña la dirección en GitHub al elegir «Mi
+  propio cobro» (`docs/` no viaja en el paquete npm).
+- 2026-12-17 · **El ejemplo se ha ejecutado** en Node, con SQLite en lugar de D1 y contra nuestro `CustomAdapter`: licencia
+  buena, con fecha, anulada, caducada, de otro producto, inexistente, base de datos caída y compra repetida. **No se ha probado
+  en Cloudflare** ni con cuentas reales de ninguna pasarela.
+- 2026-12-17 · **Fuentes:** van enlazadas en la propia guía, junto a cada dato. Leídas hoy; los 60 enlaces responden.
+- 2026-12-17 · **Cambios y datos nuevos respecto a `docs/portero.md`** (que se conserva como se escribió):
+  - **MercadoPago, Orders:** la `checkout_url` caduca (24 horas; 1 hora en pruebas), así que no sirve como enlace fijo: hace falta
+    una página propia que cree la orden. La referencia exige `payer.email`; la guía de MercadoPago lo da como condicional ·
+    https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/create-order/post ·
+    https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/create-order
+  - **MercadoPago, «recomienda priorizar Orders»:** hoy no lo hemos encontrado para Checkout Pro. Su índice para agentes da Orders
+    por defecto solo en Argentina, Brasil y México, y para otros productos ·
+    https://www.mercadopago.com.ar/developers/es/docs/llms.txt
+  - **Dodo:** el aviso nuevo es `entitlement_grant.*`, y sustituye a `license_key.created` en integraciones nuevas. No trae el
+    producto, sino `entitlement_id`; la licencia automática llega ya en `created`, sin `delivered` ·
+    https://docs.dodopayments.com/developer-resources/webhooks/intents/entitlement-grant
+  - **LicenseSeat:** una licencia caducada o anulada contesta 200 con `valid: false`; una desconocida, 404. Su plan gratuito no
+    envía emails · https://licenseseat.com/docs/llms.txt
+  - **Polar:** paga en España y en casi toda la Latinoamérica de la guía, pero **Brasil no está en su lista** ·
+    https://polar.sh/docs/merchant-of-record/supported-countries
+  - **Stripe:** a los usuarios nuevos les llama «claves secretas» a las restringidas ·
+    https://docs.stripe.com/keys/restricted-api-keys. En Managed Payments, el comprador ve «Link» como vendedor ·
+    https://docs.stripe.com/payments/managed-payments/how-it-works
+  - **Cloudflare:** recomienda la herramienta `cf` para proyectos nuevos; `wrangler` sigue documentado. Sus condiciones prohíben
+    recoger datos de tarjeta en servicios gratuitos · https://developers.cloudflare.com/d1/get-started/ ·
+    https://www.cloudflare.com/terms/
+  - **Supabase:** las claves `anon` y `service_role` se retiran a principios de 2027; la nueva es `sb_secret_…` ·
+    https://supabase.com/docs/guides/api/api-keys
+  - **Next.js:** `middleware` se llama ahora `proxy` · https://nextjs.org/docs/app/guides/backend-for-frontend
+- 2026-12-17 · **Sin aclarar en la documentación,** y así lo dice la guía: si devoluciones y contracargos de MercadoPago llegan
+  con el evento `Order`; si LicenseSeat exige `fingerprint` y qué contesta con una licencia de otro producto.

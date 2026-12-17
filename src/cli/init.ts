@@ -52,6 +52,9 @@ export interface InitResult {
   kept: string[]
 }
 
+/** Guía para quien elige «Mi propio cobro». En GitHub, porque `docs/` no viaja en el paquete npm. */
+export const OWN_BILLING_GUIDE = 'https://github.com/cognesian/ax-deploy/blob/main/docs/cobro-propio.md'
+
 /** Nombre del servidor en el registro: la parte sin ámbito del nombre npm (`@a/b` → `b`). */
 const serverPart = (name: string) => name.split('/').pop() ?? name
 
@@ -236,6 +239,7 @@ async function askPrice(amountMessage: string, currencyMessage: string): Promise
 async function askCustomBilling(packageName: string): Promise<NonNullable<InitAnswers['custom']>> {
   const { productId: ProductId, validateUrl: ValidateUrl } = CustomBillingSchema.shape
   const { label: Label, checkoutUrl: CheckoutUrl } = PaymentOptionSchema.shape
+  p.log.message(`Guía, con recetas y un prompt para tu agente: ${OWN_BILLING_GUIDE}`)
   p.log.message('Solo datos públicos. No pegues aquí ninguna clave de Stripe, MercadoPago ni de ningún servicio.')
   const productId = answer(
     await p.text({

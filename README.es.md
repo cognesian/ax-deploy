@@ -72,7 +72,7 @@ te enseña la lista para que elijas.
 
 - Solo TypeScript.
 - Solo modo local (`npx`, MCP por stdio).
-- Solo Polar para cobrar (ver [Herramientas de pago](#herramientas-de-pago)).
+- Solo Polar para cobrar; desde la 0.4, también tu propio cobro (ver [Herramientas de pago](#herramientas-de-pago)).
 - La licencia se comprueba en el ordenador del comprador: quien edite el código instalado puede saltarse la
   comprobación.
 
@@ -166,6 +166,10 @@ AX-Deploy añade solo, a la descripción de cada herramienta de pago (y a SKILL.
 la respuesta `PAYMENT_REQUIRED`), el precio, que se cobra con Polar y que **llamarla sin licencia es gratis y seguro**: solo
 devuelve `PAYMENT_REQUIRED` con el enlace de compra, y la herramienta nunca cobra por sí misma. Así el agente no
 tiene que pedir permiso al usuario solo para ver el precio.
+
+**¿Prefieres cobrar con Stripe, MercadoPago u otro servicio?** Desde la versión 0.4 puedes: das tus enlaces de pago y una
+dirección tuya que compruebe las licencias. Cómo hacerlo, con recetas y un prompt para tu agente, en la guía
+[Trae tu propio cobro](docs/cobro-propio.md). Si no tienes un motivo concreto, Polar es lo más sencillo.
 
 Opcionalmente, cada herramienta puede declarar las anotaciones MCP (`annotations: { readOnlyHint: true }` si solo
 consulta, `openWorldHint` si habla con Internet…). Son pistas para el cliente; AX-Deploy no las adivina.

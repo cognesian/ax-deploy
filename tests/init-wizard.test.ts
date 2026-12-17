@@ -5,7 +5,7 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { runInitWizard } from '../src/cli/init.js'
+import { OWN_BILLING_GUIDE, runInitWizard } from '../src/cli/init.js'
 
 type Validate = (v: string | undefined) => string | Error | undefined
 interface Question {
@@ -118,6 +118,8 @@ describe('asistente de init', () => {
       { value: 'custom', label: 'Mi propio cobro', hint: 'Stripe, MercadoPago u otro; necesitas una dirección que compruebe licencias' },
     ])
     expect(ui.said).toContain('Solo datos públicos. No pegues aquí ninguna clave de Stripe, MercadoPago ni de ningún servicio.')
+    expect(ui.said.join('\n')).toContain(OWN_BILLING_GUIDE)
+    expect(existsSync(join(import.meta.dirname, '..', 'docs', OWN_BILLING_GUIDE.split('/docs/')[1] ?? ''))).toBe(true)
     // El §3.1 del contrato, con el nombre del paquete como productId y sin `sandbox`, que es el valor por defecto.
     expect(config.billing).toEqual({
       provider: 'custom',

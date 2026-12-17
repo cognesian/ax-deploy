@@ -72,7 +72,7 @@ the list so you can choose.
 
 - TypeScript only.
 - Local mode only (`npx`, MCP over stdio).
-- Polar only for payments (see [Paid tools](#paid-tools)).
+- Polar only for payments; from 0.4, also your own billing (see [Paid tools](#paid-tools)).
 - The license is checked on the buyer's computer: anyone who edits the installed code can bypass the check.
 
 ## Use it with your AI agent
@@ -163,6 +163,10 @@ AX-Deploy automatically adds to the description of each paid tool (and to SKILL.
 the `PAYMENT_REQUIRED` response) the price, the fact that payment goes through Polar, and that **calling it without a
 license is free and safe**: it only returns `PAYMENT_REQUIRED` with the checkout link, and the tool never charges
 anything by itself. This way the agent does not need to ask the user for permission just to see the price.
+
+**Would you rather charge with Stripe, MercadoPago or another service?** From version 0.4 you can: you provide your payment
+links and an address of yours that checks licenses. The guide [Bring your own billing](docs/own-billing.md) explains how, with
+recipes and a prompt for your agent. If you have no specific reason, Polar is the simplest option.
 
 Optionally, each tool can declare MCP annotations (`annotations: { readOnlyHint: true }` if it only reads,
 `openWorldHint` if it talks to the Internet…). They are hints for the client; AX-Deploy does not guess them.
