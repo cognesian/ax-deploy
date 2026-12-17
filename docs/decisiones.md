@@ -1155,3 +1155,42 @@ Formato: fecha · decisión · fuente consultada (URL).
   - **Next.js:** `middleware` se llama ahora `proxy` · https://nextjs.org/docs/app/guides/backend-for-frontend
 - 2026-12-17 · **Sin aclarar en la documentación,** y así lo dice la guía: si devoluciones y contracargos de MercadoPago llegan
   con el evento `Order`; si LicenseSeat exige `fingerprint` y qué contesta con una licencia de otro producto.
+
+### Paso 4.4 · Calidad (SPEC §14.4), parte A: lo que recibe el constructor
+
+- 2026-12-17 · **`SECURITY.md` y `.github/dependabot.yml`:** `build` los deja en `ax-dist/altas/repositorio/`, que imita la
+  raíz del repositorio, con los pasos en `ax-dist/altas/repositorio.md`. Sigue sin escribir fuera de `ax-dist/`, y la carpeta
+  no entra en el paquete npm. `doctor` avisa (⚠, sin bloquear) en HOL Plugins si faltan; mira la copia local, no GitHub.
+- 2026-12-17 · **Consultado:**
+  - `SECURITY.md`: GitHub lo acepta en `.github/`, la raíz o `docs/` ·
+    https://docs.github.com/en/code-security/getting-started/adding-a-security-policy-to-your-repository ·
+    https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file
+  - Avisos privados: el botón «Report a vulnerability» está en la página «Advisories» y solo sale si el dueño lo activa en
+    Settings → Advanced Security ·
+    https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository
+  - `dependabot.yml`: obligatorios `version: 2`, `updates`, `package-ecosystem`, `directory` y `schedule.interval`. Cada bloque
+    necesita su manifiesto en el repositorio. Para al llegar a 5 pull requests abiertos ·
+    https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference. Tiene que estar
+    en la rama principal ·
+    https://docs.github.com/en/code-security/concepts/supply-chain-security/about-the-dependabot-yml-file. El generado
+    cumple https://www.schemastore.org/dependabot-2.0.json (no oficial).
+  - HOL: `SECURITY.md` solo cuenta en la raíz. `dependabot.yml` o `.yaml` cuenta si existe y, cuando hay workflows, si vigila
+    `github-actions`. 3 puntos cada uno · `checks/security.py` y `checks/operational_security.py` de
+    https://github.com/hashgraph-online/hol-guard (rama `main`)
+- 2026-12-17 · **`dependabot.yml` solo vigila lo que hay:** librerías si hay `package.json` (`bun` si hay `bun.lock`) y
+  workflows si hay alguno.
+- 2026-12-17 · **`SECURITY.md` no lleva ningún email:** manda a los avisos privados de GitHub. Sin `repository` en
+  `ax.config.json` no se genera. Dice que solo se arregla la última versión: la guía pide al constructor que lo revise.
+- 2026-12-17 · **Kit de Glama:** «Build steps» y «CMD arguments» salen del alta real de `rgpd-asset-check` (2026-12-14); no los
+  hemos encontrado en la FAQ de Glama. En un paquete con ámbito (`@acme/x`), CMD es el comando que instala (`x`), no el
+  nombre del paquete.
+- 2026-12-17 · **409 de AllMCPs:** sigue sin documentar. Tras un 409 se busca la ficha con GET públicos, sin el email:
+  `/search` (solo enseña las aprobadas), `/servers/<id>` (si no está aprobada, 404 con el estado entre paréntesis) y
+  `/mcp/<id>/markdown` (repositorio y «Verified owner») · https://allmcps.com/api/v1/openapi.json. El identificador de una
+  ficha pendiente se deduce del nombre y solo se acepta si la ficha se llama igual: puede no encontrarse, y entonces se dice.
+- 2026-12-17 · **Comprobado con `rgpd-asset-check`**, sin enviar nada (el POST se contestó en local): encuentra la ficha, con
+  dueño verificado, apuntando a `cognesian/ax-deploy` y todavía `pending`.
+- 2026-12-17 · **Pausa de 60 segundos en el margen de gracia** · propuesta con sus riesgos y aprobada por Armando. Cambia el
+  §7 del contrato, que decía «se sigue preguntando en cada llamada». Vale para Polar y para el cobro propio. Las 24 horas se
+  comprueban también durante la pausa; fuera de la gracia no hay pausa, para no frenar a quien acaba de comprar. Coste: una
+  licencia anulada durante una caída puede tardar hasta 60 segundos más en dejar de valer.

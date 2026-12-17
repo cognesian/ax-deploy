@@ -7,6 +7,7 @@ import { relative } from 'node:path'
 import type { AxConfig } from '../core/config.js'
 import { projectSubdir, repoFiles } from '../core/repo-files.js'
 import { repoScopeCheck } from './altas.js'
+import { binName } from './describe.js'
 
 export const GLAMA_JSON_FILE = 'glama.json'
 export const GLAMA_SCHEMA = 'https://glama.ai/mcp/schemas/server.json'
@@ -138,6 +139,16 @@ export function glamaKit(cwd: string, config: AxConfig): GlamaKit {
     `   | Description | ${config.description} |`,
     '',
     '4. Cuando Glama haya leído el `glama.json`, entra en la ficha y usa «Claim ownership» para administrarla.',
+    '5. Con la ficha ya tuya, en la configuración de su Dockerfile, pon exactamente estos valores (Glama arranca tu servidor',
+    '   con ellos; el paquete tiene que estar antes en npm):',
+    '',
+    '   | Campo | Valor |',
+    '   |---|---|',
+    `   | Build steps | \`["npm install -g ${config.name}@${config.version}"]\` |`,
+    `   | CMD arguments | \`["${binName(config.name)}"]\` |`,
+    '',
+    '> **En cada publicación:** cambia en Glama la versión de «Build steps». Glama no lo hace por ti: si no la cambias, seguirá',
+    `> instalando la ${config.version}. Esta guía trae siempre la versión de tu último \`ax-deploy build\`.`,
     '',
     'Los nombres exactos de los campos del formulario no se pudieron ver sin sesión: según la documentación de Glama',
     'son la URL del repositorio de GitHub, un nombre visible y una descripción corta (https://glama.ai/mcp/faq).',

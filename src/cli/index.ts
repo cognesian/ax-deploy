@@ -30,7 +30,11 @@ program
     console.log(`Herramientas: ${r.tools.map((t) => `${t.name} (${t.tier})`).join(', ')}`)
     console.log(`Librerías incluidas: ${r.bundled.length} (licencias en THIRD_PARTY_NOTICES.txt)`)
     console.log(`Kit de altas en ${where}/altas/ (las altas las haces tú; AX-Deploy no envía nada):`)
-    const kits = [{ name: 'Glama', file: 'altas/glama.md', checks: r.glama.checks }, ...r.kits]
+    const kits = [
+      { name: 'Glama', file: 'altas/glama.md', checks: r.glama.checks },
+      ...r.kits,
+      { name: 'Archivos para tu repositorio', ...r.repo },
+    ]
     for (const k of kits) {
       const missing = k.checks.filter((c) => !c.ok)
       console.log(
@@ -75,7 +79,7 @@ program
   .command('allmcps')
   .description('Alta en el directorio AllMCPs por su API pública. Ensayo por defecto: solo envía con --send, tu email y tu «sí».')
   .option('--cwd <carpeta>', 'carpeta del proyecto (donde está ax.config.json)', process.cwd())
-  .option('--category <categoría>', 'categoría de AllMCPs: su slug (p. ej. legal); la lista sale en el ensayo')
+  .option('--category <categoría>', 'categoría de AllMCPs: vale su slug (legal), su etiqueta (Legal) o su nombre completo ("⚖️ Legal"); la lista sale en el ensayo')
   .option('--send', 'envía de verdad: te pide el email y tu confirmación antes de mandar nada')
   .action(async (opts: { cwd: string; category?: string; send?: boolean }) => {
     const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
@@ -116,7 +120,8 @@ program
     // Ensayo, o envío que no llegó a pedir el email: el resumen; si se llegó a pedir, solo cómo terminó.
     const askedEmail = r.steps.some((s) => s.name === 'envío' || s.name === 'email')
     console.log(askedEmail ? formatAllmcpsResult(r) : allmcpsDryRunText(r))
-    console.log(r.ready && !opts.send ? 'Ensayo terminado: no se ha enviado nada. Para enviar: añade --send.' : 'No se ha enviado nada.')
+    // Si el alta llegó a salir y AllMCPs la rechazó, «no se ha enviado nada» sería falso: ya está explicado arriba.
+    if (!r.attempted) console.log(r.ready && !opts.send ? 'Ensayo terminado: no se ha enviado nada. Para enviar: añade --send.' : 'No se ha enviado nada.')
     if (!r.ready) process.exitCode = 1
   })
 

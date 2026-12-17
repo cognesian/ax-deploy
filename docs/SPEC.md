@@ -330,10 +330,11 @@ y Armando lo aprueba antes de programar.** Diseño: [contrato-cobro.md](contrato
   o respuesta que no se entiende) es `unavailable`. Es más estricto que en Polar, donde un 404 sí significa «no vale»:
   en una dirección cualquiera, un 404 puede ser solo una URL mal escrita.
 - **Tiempo de espera y caché como en Polar** (`src/billing/polar.ts`): 10 segundos de espera; se recuerda 1 hora un
-  «vale» y 10 minutos un «no vale»; `unavailable` no se recuerda.
+  «vale» y 10 minutos un «no vale»; `unavailable` no se recuerda, salvo la pausa del margen de gracia.
 - **Margen de gracia de 24 horas** (Armando, 2026-12-16): si una licencia ya fue confirmada como válida y después la
   dirección no contesta (`unavailable`), la herramienta sigue funcionando hasta 24 horas desde la última confirmación. Solo
-  en memoria y solo para `unavailable`, nunca si la dirección contesta `valid: false`. Vale también para Polar: es el único
+  en memoria y solo para `unavailable`, nunca si la dirección contesta `valid: false`. En gracia, tras un fallo no se vuelve a
+  preguntar en 60 segundos (Armando, 2026-12-17). Vale también para Polar: es el único
   cambio en su comprobación.
 - **Ningún secreto en el paquete**, ni campo de configuración donde pegarlo.
 

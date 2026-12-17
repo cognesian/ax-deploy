@@ -300,7 +300,7 @@ describe('margen de gracia de 24 horas (§7)', () => {
       await at(NOW, a, ok)
       await expect(at(NOW + 5 * HOUR, a, DOWN)).resolves.toEqual(GRANTED)
       await expect(at(NOW + 24 * HOUR - 1, a, DOWN)).resolves.toEqual(GRANTED)
-      expect(server.seen).toHaveLength(3) // en gracia se sigue preguntando en cada llamada
+      expect(server.seen).toHaveLength(3) // pasada la pausa de 60 s, se vuelve a preguntar
       await expect(at(NOW + 24 * HOUR + MINUTE, a, DOWN)).resolves.toEqual(denied('unavailable'))
     })
 
@@ -325,6 +325,36 @@ describe('margen de gracia de 24 horas (§7)', () => {
       await at(NOW, a, expiring('2026-12-16T13:00:00Z'))
       await expect(at(NOW + 2 * HOUR, a, DOWN)).resolves.toEqual(GRANTED)
       await expect(at(NOW + 3 * HOUR, a, DOWN)).resolves.toEqual(denied('unavailable'))
+    })
+
+    it('tras un fallo no vuelve a preguntar en 60 s; después, sí', async () => {
+      const a = adapter()
+      await at(NOW, a, ok)
+      await expect(at(NOW + 2 * HOUR, a, DOWN)).resolves.toEqual(GRANTED)
+      await expect(at(NOW + 2 * HOUR + MINUTE - 1, a, DOWN)).resolves.toEqual(GRANTED)
+      expect(server.seen).toHaveLength(2)
+      // Al minuto pregunta: si ya la han anulado, se corta.
+      await expect(at(NOW + 2 * HOUR + MINUTE, a, no)).resolves.toEqual(denied('invalid'))
+      expect(server.seen).toHaveLength(3)
+    })
+
+    it('la pausa no alarga la gracia ni se aplica fuera de ella', async () => {
+      const a = adapter()
+      await at(NOW, a, ok)
+      await expect(at(NOW + 24 * HOUR - 1, a, DOWN)).resolves.toEqual(GRANTED)
+      // La gracia acaba a mitad de la pausa: pregunta enseguida, y en cada llamada.
+      await expect(at(NOW + 24 * HOUR, a, DOWN)).resolves.toEqual(denied('unavailable'))
+      await expect(at(NOW + 24 * HOUR + 1, a, ok)).resolves.toEqual(GRANTED)
+      expect(server.seen).toHaveLength(4)
+    })
+
+    it('una licencia recién comprada no espera a la pausa, ni un reloj atrasado la alarga', async () => {
+      const a = adapter()
+      await at(NOW, a, ok)
+      await at(NOW + 2 * HOUR, a, DOWN)
+      await expect(at(NOW + 2 * HOUR + 1, a, ok, 'NUEVA')).resolves.toEqual(GRANTED)
+      await at(NOW + 1.5 * HOUR, a, DOWN)
+      expect(server.seen).toHaveLength(4)
     })
 
     it('es de cada licencia, y se pierde al reiniciar (solo vive en memoria)', async () => {

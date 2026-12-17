@@ -11,6 +11,8 @@ const CACHE_GRANTED_MS = 60 * 60 * 1000
 const CACHE_INVALID_MS = 10 * 60 * 1000
 /** Margen de gracia: si el servicio deja de contestar, la última confirmación sirve este tiempo. */
 const GRACE_MS = 24 * 60 * 60 * 1000
+/** En gracia, tiempo sin volver a preguntar tras un fallo: así una caída no hace esperar en cada llamada. */
+const RETRY_PAUSE_MS = 60 * 1000
 const MAX_KEY_LENGTH = 512
 
 /** Lo que ha contestado el servicio. `expiresAt`: caducidad de la licencia, en milisegundos. */
@@ -31,7 +33,7 @@ export class LicenseVerifier {
   readonly #opts: LicenseVerifierOptions
   readonly #cache = new Map<string, { until: number; result: Promise<Authorization> }>()
   /** Última confirmación real de cada licencia: de aquí sale el margen de gracia. */
-  readonly #confirmed = new Map<string, { at: number; expiresAt: number }>()
+  readonly #confirmed = new Map<string, { at: number; expiresAt: number; failedAt?: number }>()
 
   constructor(opts: LicenseVerifierOptions) {
     this.#opts = opts
@@ -46,6 +48,7 @@ export class LicenseVerifier {
     const now = this.#opts.now()
     const hit = this.#cache.get(key)
     if (hit && hit.until > now) return hit.result
+    if (this.#paused(key, now) && this.#inGrace(key)) return GRANTED
 
     // Se guarda la promesa en curso para que dos llamadas simultáneas hagan una sola petición.
     const asked = this.#ask(key, now)
@@ -71,7 +74,19 @@ export class LicenseVerifier {
       this.#confirmed.delete(key)
       return { auth: denied('invalid'), rememberUntil: askedAt + CACHE_INVALID_MS }
     }
+    // El fallo se apunta cuando se conoce: la espera de la propia pregunta no cuenta en la pausa.
+    const last = this.#confirmed.get(key)
+    if (last) last.failedAt = this.#opts.now()
     return { auth: this.#inGrace(key) ? GRANTED : denied('unavailable'), rememberUntil: undefined }
+  }
+
+  /**
+   * ¿Acaba de fallar el servicio? Solo cuenta junto a `#inGrace`: fuera de la gracia se pregunta siempre. Si el reloj del
+   * ordenador se atrasa, la pausa no se alarga.
+   */
+  #paused(key: string, now: number): boolean {
+    const failedAt = this.#confirmed.get(key)?.failedAt
+    return failedAt !== undefined && now >= failedAt && now < failedAt + RETRY_PAUSE_MS
   }
 
   /** ¿La confirmó el servicio hace menos de 24 horas y no ha caducado? Usar la gracia no la alarga. */

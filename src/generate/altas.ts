@@ -170,6 +170,8 @@ export function holKit(cwd: string, config: AxConfig): AltaKit {
     '   con `python3 scripts/check-alphabetical.py README.md`, haz commit y `gh pr create`.',
     '4. Qué pasa después: su CI comprueba el formato, la sección y que el repositorio sea un servidor MCP (por el',
     '   README.md); después HOL clona y escanea tu repositorio y exige una nota de **75 o más**, y una persona lo revisa.',
+    '   Resta 3 puntos si falta `SECURITY.md` y otros 3 si falta `.github/dependabot.yml`: los tienes hechos, con los pasos',
+    '   para copiarlos, en `repositorio.md` (junto a este archivo).',
     '   Si es tu primer PR allí, GitHub puede mostrar «action_required» hasta que un responsable apruebe la ejecución.',
     ...(claim
       ? [

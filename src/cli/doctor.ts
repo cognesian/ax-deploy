@@ -2,8 +2,8 @@
 // y le dice qué le falta y cómo conseguirlo.
 //
 // Reglas de seguridad (§12.1 y §3.4):
-// - No escribe ni cambia nada: solo lee ax.config.json, glama.json y el README.md de la raíz (HOL busca
-//   en él «MCP server»), mira si existe LICENSE y ejecuta los
+// - No escribe ni cambia nada: solo lee ax.config.json, glama.json, .github/dependabot.yml y el README.md de la raíz (HOL
+//   busca en él «MCP server»), mira si existen LICENSE y SECURITY.md y ejecuta los
 //   comandos de estado de cada herramienta (`npm whoami`, `mcp-publisher --version`, `gh auth status`), que no
 //   muestran claves. De esas salidas solo se toma el nombre de usuario o la versión; nunca se imprimen enteras.
 // - Nunca lee secretos: de la sesión de mcp-publisher solo mira si el archivo existe y cuándo se escribió (`stat`),
@@ -16,6 +16,7 @@ import { loadConfig, type AxConfig } from '../core/config.js'
 import { findGitRoot, projectSubdir, repoFiles } from '../core/repo-files.js'
 import { GITHUB_MCP_DISCUSSION, MCP_SO_SUBMIT, holReadmeCheck, repoScopeCheck, sentenceCount, type KitCheck } from '../generate/altas.js'
 import { GLAMA_JSON_FILE, GLAMA_SCHEMA, glamaJsonProblem } from '../generate/glama.js'
+import { repoKitChecks } from '../generate/repo-kit.js'
 import { ALLMCPS_DESC } from './allmcps.js'
 import { defaultRunner, PUBLISHER_TOKEN_FILE, type Runner } from './publish.js'
 
@@ -129,6 +130,8 @@ interface Facts {
   subdir?: string
   /** README.md de la raíz y si HOL lo reconoce como servidor MCP. */
   holReadme: KitCheck
+  /** SECURITY.md y dependabot.yml: HOL resta puntos si faltan, pero no son obligatorios. */
+  repoKit: KitCheck[]
   licenseFile?: string
   readmeFile?: string
   /** glama.json en la raíz del repositorio; `problem` si no cumple el formato de Glama. */
@@ -269,6 +272,7 @@ async function gatherFacts(opts: DoctorOptions): Promise<Facts> {
     ...(gitRoot ? { gitRoot } : {}),
     ...(subdir !== undefined ? { subdir } : {}),
     holReadme: holReadmeCheck(cwd),
+    repoKit: repoKitChecks(cwd, config),
     ...(licenseFile ? { licenseFile } : {}),
     ...(readmeFile ? { readmeFile } : {}),
     glamaJson,
@@ -502,6 +506,7 @@ function holDestination(f: Facts): DoctorCheck[] {
     n > 1
       ? check('descripción de una frase', 'warn', `"description" tiene ${n} frases y HOL pide una: acórtala en ax.config.json`)
       : check('descripción de una frase', 'ok', f.config.description),
+    ...f.repoKit.map((k) => check(k.name, k.ok ? 'ok' : 'warn', k.detail)),
   ]
   if (!f.gh.installed) {
     c.push(check('GitHub CLI (gh)', 'manual', 'no está instalado (opcional): el pull request se abre también desde la web de GitHub con tu cuenta, como explica el kit; o instala gh (brew install gh)'))

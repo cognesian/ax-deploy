@@ -7,7 +7,9 @@
 // - El email se pide en el momento (`askEmail`) y solo vive en memoria: no se escribe en ningún archivo, no va en el
 //   informe que devuelve esta función y se tapa si el servidor lo repite en un mensaje de error.
 // - En la red: GET público de las categorías y, solo tras el «sí», un POST a /api/v1/submit. Sin credenciales.
-// Documentación verificada el 2026-12-11: https://allmcps.com/docs/api · https://allmcps.com/api/v1/openapi.json
+// - Si AllMCPs contesta 409 (ya hay una ficha con ese nombre), no se reenvía nada: se busca esa ficha con GET públicos,
+//   sin el email, y se explica su estado y cómo reclamarla (§14.4).
+// Documentación verificada el 2026-12-11 (búsqueda de fichas, el 2026-12-17): https://allmcps.com/docs/api · https://allmcps.com/api/v1/openapi.json
 import { resolve } from 'node:path'
 import { loadConfig } from '../core/config.js'
 import { parseGithubRepo, projectSubdir } from '../core/repo-files.js'
@@ -40,6 +42,8 @@ export interface HttpResponse {
   /** 0 = sin respuesta (red caída o tiempo agotado). */
   status: number
   body: unknown
+  /** Texto de la respuesta cuando no es JSON (la versión Markdown de una ficha). */
+  text?: string
   /** Cabeceras de retirada de la API (RFC 8594), si las hay. */
   deprecation?: string
   sunset?: string
@@ -62,15 +66,17 @@ export const defaultHttp: AllmcpsHttp = async (req) => {
       signal: AbortSignal.timeout(15_000),
       redirect: 'error',
     })
+    const raw = await res.text().catch(() => '')
     let body: unknown
+    let text: string | undefined
     try {
-      body = await res.json()
+      body = JSON.parse(raw)
     } catch {
-      body = undefined
+      text = raw
     }
     const deprecation = res.headers.get('deprecation') ?? undefined
     const sunset = res.headers.get('sunset') ?? undefined
-    return { status: res.status, body, ...(deprecation ? { deprecation } : {}), ...(sunset ? { sunset } : {}) }
+    return { status: res.status, body, ...(text ? { text } : {}), ...(deprecation ? { deprecation } : {}), ...(sunset ? { sunset } : {}) }
   } catch {
     return { status: 0, body: undefined }
   }
@@ -98,6 +104,18 @@ export interface AllmcpsResult {
   claimUrl?: string
   badgeMarkdown?: string
   emailConfirmationRequired?: boolean
+}
+
+/** Ficha que ya existe en AllMCPs con el nombre del servidor (tras un 409). */
+export interface AllmcpsListing {
+  id: string
+  name: string
+  /** `active` (visible), `pending` (en revisión) u otro estado que diga AllMCPs. */
+  state: string
+  /** Repositorio o web a la que apunta la ficha. */
+  url?: string
+  /** true si alguien ya demostró que la ficha es suya. */
+  claimed: boolean
 }
 
 export interface AllmcpsOptions {
@@ -128,6 +146,10 @@ export interface AllmcpsReport {
   /** Categorías de AllMCPs (para mostrarlas si falta o no vale la elegida). */
   categories: AllmcpsCategory[]
   result?: AllmcpsResult
+  /** true si el alta llegó a salir hacia AllMCPs, aunque la rechazara. */
+  attempted?: boolean
+  /** Solo tras un 409: las fichas que ya existen con ese nombre (vacía si no se encontró ninguna). */
+  existing?: AllmcpsListing[]
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -166,6 +188,88 @@ function deprecationSteps(res: HttpResponse, what: string): AllmcpsStep[] {
   if (!res.deprecation && !res.sunset) return []
   const when = res.sunset ? ` y se retirará el ${clean(res.sunset)}` : ''
   return [{ name: 'API de AllMCPs', status: 'warn', detail: `AllMCPs marca ${what} como obsoleta (cabecera Deprecation)${when}: revisa https://allmcps.com/docs/api y avisa en el repositorio de AX-Deploy` }]
+}
+
+/** Identificador que AllMCPs suele dar a un nombre: «RGPD Asset Check» → `rgpd-asset-check`. */
+export function listingSlug(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+/** Dirección sin `.git` ni barra final, para comparar y enseñar. */
+const tidyUrl = (url: string) => parseGithubRepo(url)?.url ?? clean(url)
+
+/**
+ * Busca, solo con GET públicos, las fichas que ya usan ese nombre. La búsqueda de AllMCPs solo enseña las aprobadas; para
+ * las pendientes se prueba el identificador que saldría del nombre. Solo se acepta una ficha con el mismo nombre.
+ * `complete: false` si alguna consulta falló: entonces no se puede asegurar que no haya más.
+ */
+export async function findListings(http: AllmcpsHttp, name: string, slugs: readonly string[]): Promise<{ listings: AllmcpsListing[]; complete: boolean }> {
+  const found = new Map<string, AllmcpsListing>()
+  let complete = true
+  const get = async (path: string) => {
+    const r = await http({ method: 'GET', url: `${ALLMCPS_API}${path}` })
+    if (r.status !== 200 && r.status !== 404) complete = false
+    return r
+  }
+  const add = (v: unknown, state: string) => {
+    const id = isObj(v) ? str(v.id) : undefined
+    const title = isObj(v) ? str(v.name) : undefined
+    if (!isObj(v) || !id || !title || !/^[\w.-]+$/.test(id) || !sameText(title, name)) return
+    const url = str(v.url)
+    found.set(id, { id, name: clean(title), state: clean(str(v.status) ?? state), ...(url ? { url: tidyUrl(url) } : {}), claimed: v.ownerVerified === true })
+  }
+
+  const search = await get(`/search?q=${encodeURIComponent(name)}&limit=100`)
+  if (isObj(search.body) && Array.isArray(search.body.servers)) for (const s of search.body.servers) add(s, 'active')
+
+  for (const id of new Set(slugs.filter(Boolean))) {
+    if (found.has(id)) continue
+    const r = await get(`/servers/${encodeURIComponent(id)}`)
+    if (r.status === 200 && isObj(r.body)) add(r.body.server, 'active')
+    // Pendiente, rechazada o marcada: 404 con el estado entre paréntesis. Los datos salen en su versión de texto.
+    if (r.status !== 404 || !isObj(r.body) || r.body.error !== 'not_available') continue
+    const state = /\(([a-z_ -]+)\)\.?\s*$/i.exec(str(r.body.message) ?? '')?.[1] ?? 'unknown'
+    const page = await get(`/mcp/${encodeURIComponent(id)}/markdown`)
+    if (page.status !== 200 || !page.text) continue
+    const title = /^# (.+)$/m.exec(page.text)?.[1] ?? ''
+    const url = /^\*\*Repository:\*\*\s+(\S+)/m.exec(page.text)?.[1]
+    add({ id, name: title.replace(/(\s*\[[^\]]*\])+\s*$/, ''), url, ownerVerified: /\[Verified owner\]/i.test(title) }, state)
+  }
+  return { listings: [...found.values()], complete }
+}
+
+const STATE_TEXT: Record<string, string> = {
+  active: 'aprobada y visible en AllMCPs',
+  pending: 'pendiente de revisión: existe, pero todavía no sale en las búsquedas',
+  rejected: 'rechazada por AllMCPs',
+  flagged: 'marcada por AllMCPs para revisarla',
+}
+
+/** Explicación de una ficha existente: estado, a dónde apunta y cómo reclamarla. */
+function listingSteps(l: AllmcpsListing, ownUrl: string): AllmcpsStep[] {
+  const page = `https://allmcps.com/mcp/${l.id}`
+  const same = l.url !== undefined && sameText(l.url, ownUrl)
+  const steps: AllmcpsStep[] = [
+    { name: 'ficha', status: 'ok', detail: `«${l.name}» → ${page}` },
+    { name: 'estado', status: l.state === 'active' || l.state === 'pending' ? 'ok' : 'warn', detail: STATE_TEXT[l.state] ?? `AllMCPs dice «${l.state}»` },
+    !l.url
+      ? { name: 'repositorio', status: 'warn', detail: 'no se ve a cuál apunta: míralo en la ficha' }
+      : same
+        ? { name: 'repositorio', status: 'ok', detail: `${l.url} (el tuyo)` }
+        : { name: 'repositorio', status: 'warn', detail: `apunta a ${l.url}, no al tuyo (${ownUrl}). Si no es tuyo, puede ser la herramienta de otra persona: cambia "title" en ax.config.json para usar otro nombre` },
+  ]
+  steps.push(
+    l.claimed
+      ? { name: 'reclamarla', status: 'ok', detail: 'ya tiene dueño verificado. Si eres tú, no hay nada que hacer; si no, escribe a AllMCPs' }
+      : { name: 'reclamarla', status: 'warn', detail: `si es tu herramienta, hazlo con tu sesión de AllMCPs: ${page}/claim` },
+  )
+  return steps
 }
 
 const MARK = { ok: '✔', warn: '⚠', fail: '✖' } as const
@@ -287,7 +391,22 @@ export async function allmcps(opts: AllmcpsOptions): Promise<AllmcpsReport> {
     if (badge) result.badgeMarkdown = clean(badge)
     if (typeof body.email_confirmation_required === 'boolean') result.emailConfirmationRequired = body.email_confirmation_required
     add('envío', 'ok', `AllMCPs ha recibido el alta${result.id ? ` (ficha ${result.id})` : ''}, estado «${result.status ?? 'pending'}»`)
-    return { ...report, sent: true, steps, result }
+    return { ...report, sent: true, attempted: true, steps, result }
+  }
+  if (res.status === 409) {
+    add('envío', 'fail', `AllMCPs ya tiene una ficha con el nombre «${full.name}»; no se ha enviado otra`)
+    const { listings, complete } = await findListings(http, full.name, [listingSlug(full.name), listingSlug(config.name)])
+    for (const l of listings) steps.push(...listingSteps(l, full.url))
+    if (listings.length === 0) {
+      add(
+        'ficha',
+        'warn',
+        complete
+          ? 'no aparece en las consultas públicas de AllMCPs (puede estar en revisión con otro identificador): búscala en https://allmcps.com con tu sesión'
+          : 'no se ha podido buscar ahora (AllMCPs no contesta o pide esperar): búscala en https://allmcps.com',
+      )
+    }
+    return { ...report, ready: false, attempted: true, steps, existing: listings }
   }
   const msg = str(body.message) ?? str(body.error)
   const why =
@@ -297,7 +416,7 @@ export async function allmcps(opts: AllmcpsOptions): Promise<AllmcpsReport> {
         ? 'AllMCPs dice que hay demasiadas peticiones: espera un minuto'
         : `AllMCPs respondió ${res.status}${msg ? `: ${clean(msg, email)}` : ''}`
   add('envío', 'fail', `${why}. No consta el alta`)
-  return { ...report, ready: false, steps }
+  return { ...report, ready: false, attempted: true, steps }
 }
 
 /** Texto del ensayo para la terminal: el resumen y, si falta la categoría o no vale, la lista de categorías. */

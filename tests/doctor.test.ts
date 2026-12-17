@@ -1,7 +1,7 @@
 // Tests de `ax-deploy doctor`. Usan un ejecutor falso y una red falsa: nunca llaman a npm, mcp-publisher, gh ni a
 // ninguna web de verdad. Comprueban también las reglas de seguridad: solo comandos de estado, solo GET públicos sin
 // credenciales, la sesión de mcp-publisher no se abre y ninguna salida de las herramientas llega al informe.
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,6 +20,8 @@ interface ProjectOpts {
   glama?: boolean | string
   /** Texto del README.md (por defecto, uno que se presenta como «MCP server»). */
   readmeText?: string
+  /** false: sin SECURITY.md en la raíz. */
+  security?: boolean
 }
 
 const baseConfig = {
@@ -37,6 +39,7 @@ async function project(o: ProjectOpts = {}): Promise<string> {
   mkdirSync(join(dir, '.git'))
   writeFileSync(join(dir, 'ax.config.json'), JSON.stringify(o.config ?? baseConfig))
   if (o.license ?? true) writeFileSync(join(dir, 'LICENSE'), 'MIT License\n')
+  if (o.security ?? true) writeFileSync(join(dir, 'SECURITY.md'), '# Security policy\n')
   if (o.readme ?? true) writeFileSync(join(dir, 'README.md'), o.readmeText ?? '# mi-servidor\n\nMCP server que comprueba qué dominios reciben la IP de los visitantes.\n')
   if (o.glama) {
     const text = typeof o.glama === 'string' ? o.glama : '{"$schema":"https://glama.ai/mcp/schemas/server.json","maintainers":["ana"]}'
@@ -334,5 +337,16 @@ describe('doctor · repositorio y requisitos de HOL (paso 3.4)', () => {
     expect(checkOf(r, 'hol', 'pull request')?.detail).toMatch(/ax-dist\/altas\/hol-plugins\.md/)
     expect(checkOf(r, 'github-mcp', 'petición de alta')?.detail).toMatch(/ax-dist\/altas\/github-mcp-registry\.md.*discussions\/1257/)
     expect(checkOf(r, 'mcp-so', 'cuenta de mcp.so')?.detail).toMatch(/ax-dist\/altas\/mcp-so\.md/)
+  })
+
+  it('HOL: avisa (sin bloquear) si faltan SECURITY.md o dependabot.yml, y no escribe nada', async () => {
+    const cwd = await project({ glama: true, security: false })
+    writeFileSync(join(cwd, 'package.json'), '{}')
+    const before = readdirSync(cwd)
+    const r = await doctor({ cwd, runner: fakeRunner().runner, fetch: fakeFetch().fetch, now: NOW })
+    expect(byId(r, 'hol').state).toBe('warnings')
+    expect(checkOf(r, 'hol', 'SECURITY.md')).toMatchObject({ status: 'warn', detail: expect.stringMatching(/3 puntos.*ax-dist\/altas\/repositorio\.md/) })
+    expect(checkOf(r, 'hol', '.github/dependabot.yml')).toMatchObject({ status: 'warn', detail: expect.stringMatching(/3 puntos/) })
+    expect(readdirSync(cwd)).toEqual(before)
   })
 })

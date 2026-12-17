@@ -181,7 +181,8 @@ terminal, and never if any check fails. You need `npm login` and `mcp-publisher 
 With `"maintainers": ["<your GitHub username>"]` in `ax.config.json`, `build` writes to `ax-dist/altas/` a
 `glama.json` (copy it to the root of your repository; required if the repo belongs to an organization) and
 `glama.md`, with the checked requirements and the data for the "Add MCP Server" form at https://glama.ai/mcp/servers.
-You submit it yourself: Glama has no submission API. This folder is not included in the npm package.
+You submit it yourself: Glama has no submission API. This folder is not included in the npm package. `glama.md` also gives
+the exact "Build steps" and "CMD arguments" values: update the pinned version in Glama every time you publish.
 
 ### HOL Plugins, GitHub MCP Registry and mcp.so
 
@@ -192,6 +193,13 @@ nothing): `hol-plugins.md` (the exact line and steps for the pull request to `ha
 guide lists its requirements checked offline. Directories list your **whole repository**: keep each tool in its own
 public repository (`build` and `doctor` warn if it lives in a subfolder).
 
+### Files for your repository
+
+HOL takes 3 points off for each one missing: `SECURITY.md` (how to report a vulnerability privately) and
+`.github/dependabot.yml` (weekly check for new versions of what you use). `build` writes both to
+`ax-dist/altas/repositorio/`, with the steps in `ax-dist/altas/repositorio.md`. It never touches your repository: you
+review, copy and push them. `doctor` warns if they are missing.
+
 ### AllMCPs
 
 `ax-deploy allmcps` submits your server to [AllMCPs](https://allmcps.com) through its public API. You choose the
@@ -199,7 +207,8 @@ category from the menu with `--send` or with `--category` (optional).
 By default it is a **dry run**: it checks your data, fetches AllMCPs' category list and shows exactly what would be
 sent. With `--send` (in a terminal) it asks for your contact email at that moment, shows everything that will be sent,
 email included, and only submits after your explicit "yes". The email is never written to any file. AllMCPs lists the
-server as pending and returns a link to claim it.
+server as pending and returns a link to claim it. If AllMCPs already has a listing with that name, it does not send another:
+it tells you the listing's status, which repository it points to and, if nobody has claimed it, where to do so.
 
 ## Demo
 

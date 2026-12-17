@@ -330,14 +330,15 @@ Ejemplo, con la última confirmación el lunes a las 10:00:
 - Es de cada licencia, y nunca pasa de su fecha de caducidad (`valid_until`; en Polar, `expires_at`).
 - **Vive solo en la memoria del programa**, sin escribir nada en el disco. Si el servidor MCP se reinicia durante la caída,
   la gracia se pierde y la herramienta da `ERROR` hasta que la dirección vuelva.
-- Durante la gracia se sigue preguntando en cada llamada, porque `unavailable` no se recuerda. Si la dirección no contesta,
-  cada llamada puede tardar hasta 10 segundos más.
+- Durante la gracia, tras un fallo **no se vuelve a preguntar en 60 segundos** (Armando, 2026-12-17): la herramienta
+  funciona sin esperar. Así, en una caída se esperan hasta 10 segundos una vez por minuto, no en cada llamada. La pausa no
+  alarga las 24 horas, y fuera de la gracia no existe: ahí se pregunta siempre.
 
 ### Espera y memoria (caché)
 
 Como en Polar: espera máxima de **10 segundos**; se recuerda **1 hora** un «vale» y **10 minutos** un «no vale»;
-`unavailable` **no se recuerda**. Dos llamadas a la vez hacen una sola pregunta. Todo vive en la memoria del programa: al
-reiniciarlo, se olvida.
+`unavailable` **no se recuerda**, salvo la pausa de 60 segundos en gracia. Dos llamadas a la vez hacen una sola pregunta.
+Todo vive en la memoria del programa: al reiniciarlo, se olvida.
 
 Un añadido: si `valid_until` llega antes de 1 hora, el «vale» se recuerda solo hasta ese momento.
 
@@ -399,7 +400,7 @@ entregar una licencia por producto.
 7. **El reloj del comprador:** si va adelantado, una licencia con fecha puede parecer caducada antes de tiempo. A Polar le
    pasa igual; hoy, con pago único, casi no afecta.
 8. **El margen de gracia:** cuánto ayuda de verdad, porque se pierde al reiniciar y los clientes MCP pueden reiniciar el
-   servidor a menudo. También, si la espera de hasta 10 segundos por llamada durante una caída resulta molesta.
+   servidor a menudo.
 9. **El servidor de prueba del paso 4.6:** un servidor local normal no usa `https`, y el contrato lo exige. Se resolverá en el
    test, sin abrir una excepción en el producto.
 

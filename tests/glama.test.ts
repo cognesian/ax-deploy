@@ -65,8 +65,18 @@ describe('requisitos y guía de Glama', () => {
     expect(kit.guide).toContain(`| Description | ${config.description} |`)
     expect(kit.guide).toContain('"maintainers": [')
     expect(kit.guide).not.toMatch(/subcarpeta/)
+    // Valores del Dockerfile de Glama y aviso de que la versión va fijada (§14.4).
+    expect(kit.guide).toContain('| Build steps | `["npm install -g mi-servidor@1.0.0"]` |')
+    expect(kit.guide).toContain('| CMD arguments | `["mi-servidor"]` |')
+    expect(kit.guide).toMatch(/En cada publicación:.*cambia en Glama la versión/)
     // Sin rutas absolutas del ordenador del constructor.
     expect(kit.guide).not.toContain(cwd)
+  })
+
+  it('paquete con ámbito: se instala con su nombre entero y se arranca con el comando que crea', async () => {
+    const { guide } = glamaKit(await repo(), { ...config, name: '@acme/mi-servidor' })
+    expect(guide).toContain('`["npm install -g @acme/mi-servidor@1.0.0"]`')
+    expect(guide).toContain('| CMD arguments | `["mi-servidor"]` |')
   })
 
   it('sin LICENSE ni README en la raíz: dice qué falta; el README de una subcarpeta no cuenta', async () => {

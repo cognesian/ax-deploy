@@ -184,7 +184,8 @@ nunca si alguna comprobación falla. Antes necesitas `npm login` y `mcp-publishe
 Con `"maintainers": ["<tu usuario de GitHub>"]` en `ax.config.json`, `build` deja en `ax-dist/altas/` el
 `glama.json` (cópialo a la raíz de tu repositorio; obligatorio si el repo es de una organización) y `glama.md`, con
 los requisitos comprobados y los datos del formulario «Add MCP Server» de https://glama.ai/mcp/servers. El alta la
-haces tú: Glama no tiene API de alta. Esta carpeta no entra en el paquete npm.
+haces tú: Glama no tiene API de alta. Esta carpeta no entra en el paquete npm. `glama.md` trae también los valores exactos
+de «Build steps» y «CMD arguments»: actualiza en Glama la versión fijada cada vez que publiques.
 
 ### HOL Plugins, GitHub MCP Registry y mcp.so
 
@@ -194,6 +195,13 @@ nada): `hol-plugins.md` (la línea exacta y los pasos del pull request a `hashgr
 formulario). Cada guía lista sus requisitos comprobados sin red. Los directorios listan **el repositorio entero**:
 pon cada herramienta en su propio repositorio público (`build` y `doctor` avisan si está en una subcarpeta).
 
+### Archivos para tu repositorio
+
+HOL resta 3 puntos por cada uno que falte: `SECURITY.md` (cómo avisar en privado de un fallo de seguridad) y
+`.github/dependabot.yml` (revisión semanal de versiones nuevas de lo que usas). `build` deja los dos en
+`ax-dist/altas/repositorio/`, con los pasos en `ax-dist/altas/repositorio.md`. Nunca toca tu repositorio: los revisas, los
+copias y los subes tú. `doctor` avisa si faltan.
+
 ### AllMCPs
 
 `ax-deploy allmcps` da de alta tu servidor en [AllMCPs](https://allmcps.com) por su API pública. La categoría se elige
@@ -201,7 +209,8 @@ en el menú con `--send` o con `--category` (opcional).
 Por defecto es un **ensayo**: comprueba tus datos, consulta la lista de categorías de AllMCPs y muestra exactamente
 qué se enviaría. Con `--send` (en una terminal) te pide el email de contacto en ese momento, muestra todo lo que se va
 a enviar, email incluido, y solo lo envía tras tu «sí» expreso. El email no se guarda en ningún archivo. AllMCPs deja
-la ficha pendiente y devuelve un enlace para reclamarla.
+la ficha pendiente y devuelve un enlace para reclamarla. Si AllMCPs ya tiene una ficha con ese nombre, no envía otra: te
+dice su estado, a qué repositorio apunta y, si nadie la ha reclamado, dónde hacerlo.
 
 ## Demostración
 

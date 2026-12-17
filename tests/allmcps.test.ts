@@ -12,7 +12,9 @@ import {
   allmcps,
   allmcpsDryRunText,
   findCategory,
+  findListings,
   formatAllmcpsResult,
+  listingSlug,
   parseCategories,
   type AllmcpsHttp,
   type HttpRequest,
@@ -57,12 +59,14 @@ const SUBMIT_OK = {
 }
 
 /** Red falsa: GET de categorías y POST de alta con las respuestas indicadas. Guarda cada petición. */
-function fakeHttp(over: { categories?: HttpResponse; submit?: HttpResponse } = {}) {
+function fakeHttp(over: { categories?: HttpResponse; submit?: HttpResponse; get?: Record<string, HttpResponse> } = {}) {
   const calls: HttpRequest[] = []
   const http: AllmcpsHttp = async (req) => {
     calls.push(req)
     if (req.method === 'GET' && req.url === ALLMCPS_CATEGORIES_URL) return over.categories ?? { status: 200, body: CATEGORIES }
     if (req.method === 'POST' && req.url === ALLMCPS_SUBMIT_URL) return over.submit ?? { status: 200, body: SUBMIT_OK }
+    const other = over.get?.[req.url.replace('https://allmcps.com/api/v1', '')]
+    if (req.method === 'GET' && other) return other
     return { status: 404, body: { error: 'not_found', message: 'no existe' } }
   }
   return { http, calls, posts: () => calls.filter((c) => c.method === 'POST') }
@@ -260,5 +264,67 @@ describe('ax-deploy allmcps', () => {
     expect(warns).toHaveLength(2)
     expect(warns[0]?.status).toBe('warn')
     expect(warns[1]?.detail).toMatch(/se retirará el Wed, 31 Mar 2027/)
+  })
+
+  // Formas reales de las respuestas, vistas el 2026-12-17 con GET públicos.
+  const CONFLICT: HttpResponse = { status: 409, body: { error: 'conflict', message: 'Listing for "Mi Servidor" already exists' } }
+  const SEARCH = '/search?q=Mi%20Servidor&limit=100'
+  const none: HttpResponse = { status: 200, body: { total: 0, servers: [] } }
+  const pending: HttpResponse = { status: 404, body: { error: 'not_available', message: 'Listing "mi-servidor" is not currently listed in the directory (pending).' } }
+  const markdown = (title: string, repo: string): HttpResponse => ({
+    status: 200, body: undefined, text: `# ${title}\n\n**Category:** ⚖️ Legal  \n**Repository:** ${repo}  \n**GitHub Stars:** 0  \n`,
+  })
+  const send = async (http: AllmcpsHttp) =>
+    allmcps({ cwd: await project(), category: 'legal', send: true, askEmail: async () => EMAIL, confirm: async () => true, http })
+
+  it('409: dice que ya existe, no envía otra y explica la ficha pendiente, solo con GET y sin el email', async () => {
+    const net = fakeHttp({
+      submit: CONFLICT,
+      get: { [SEARCH]: none, '/servers/mi-servidor': pending, '/mcp/mi-servidor/markdown': markdown('Mi Servidor', 'https://github.com/ana/otro') },
+    })
+    const r = await send(net.http)
+    expect(r).toMatchObject({ sent: false, ready: false, attempted: true })
+    expect(r.existing).toEqual([{ id: 'mi-servidor', name: 'Mi Servidor', state: 'pending', url: 'https://github.com/ana/otro', claimed: false }])
+    const out = formatAllmcpsResult(r)
+    expect(out).toContain('AllMCPs ya tiene una ficha con el nombre «Mi Servidor»; no se ha enviado otra')
+    expect(out).toMatch(/pendiente de revisión/)
+    expect(out).toContain('apunta a https://github.com/ana/otro, no al tuyo (https://github.com/ana/mi-servidor)')
+    expect(out).toContain('https://allmcps.com/mcp/mi-servidor/claim')
+    // Un solo envío; lo demás, GET sin el email.
+    expect(net.posts()).toHaveLength(1)
+    expect(JSON.stringify(net.calls.filter((c) => c.method === 'GET'))).not.toContain(EMAIL)
+    expect(JSON.stringify(r)).not.toContain(EMAIL)
+  })
+
+  it('409: ficha aprobada, del mismo repositorio y ya reclamada', async () => {
+    const server = { id: 'mi-servidor-2', name: 'mi servidor', url: 'https://github.com/ana/mi-servidor.git', ownerVerified: true }
+    const r = await send(fakeHttp({ submit: CONFLICT, get: { [SEARCH]: { status: 200, body: { servers: [server, { ...server, id: 'otro', name: 'Mi Servidor Pro' }] } } } }).http)
+    // Solo la que se llama igual; «Mi Servidor Pro» es otra herramienta.
+    expect(r.existing).toEqual([{ id: 'mi-servidor-2', name: 'mi servidor', state: 'active', url: 'https://github.com/ana/mi-servidor', claimed: true }])
+    const out = formatAllmcpsResult(r)
+    expect(out).toMatch(/aprobada y visible/)
+    expect(out).toMatch(/\(el tuyo\)/)
+    expect(out).toMatch(/ya tiene dueño verificado/)
+    expect(out).not.toMatch(/\/claim/)
+  })
+
+  it('409: si no la encuentra o no puede buscar, lo dice y no se inventa una ficha', async () => {
+    const missing = await send(fakeHttp({ submit: CONFLICT, get: { [SEARCH]: none } }).http)
+    expect(missing.existing).toEqual([])
+    expect(formatAllmcpsResult(missing)).toMatch(/no aparece en las consultas públicas/)
+
+    const offline = await send(fakeHttp({ submit: CONFLICT, get: { [SEARCH]: { status: 429, body: {} } } }).http)
+    expect(formatAllmcpsResult(offline)).toMatch(/no se ha podido buscar ahora/)
+
+    // El identificador coincide, pero la ficha se llama de otra forma: no es la del conflicto.
+    const other = fakeHttp({ get: { [SEARCH]: none, '/servers/mi-servidor': pending, '/mcp/mi-servidor/markdown': markdown('Otra Cosa', 'https://github.com/x/y') } })
+    expect(await findListings(other.http, 'Mi Servidor', ['mi-servidor'])).toEqual({ listings: [], complete: true })
+  })
+
+  it('409: lee «Verified owner» del título y deduce el identificador del nombre', async () => {
+    const net = fakeHttp({ get: { [SEARCH]: none, '/servers/mi-servidor': pending, '/mcp/mi-servidor/markdown': markdown('Mi Servidor [Verified owner]', 'https://github.com/ana/mi-servidor') } })
+    expect((await findListings(net.http, 'Mi Servidor', ['mi-servidor'])).listings[0]).toMatchObject({ name: 'Mi Servidor', claimed: true })
+    expect(listingSlug('RGPD Asset Check')).toBe('rgpd-asset-check')
+    expect(listingSlug(' ¿Qué Año? (v2) ')).toBe('que-ano-v2')
   })
 })
