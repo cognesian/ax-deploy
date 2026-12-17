@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import type { CustomBilling } from '../billing/custom.js'
 import { polarOffer, type PolarBilling } from '../billing/polar.js'
 import { formatPrice, paidToolNotice, priceSentence } from '../billing/price.js'
 import { assertToolList } from '../core/define-tool.js'
@@ -130,6 +131,20 @@ export function binName(packageName: string): string {
 }
 
 /**
+ * Freno provisional (se quita en el paso 4.2b): README, SKILL.md, llms.txt, llms-full.txt y las descripciones todavía
+ * dan por hecho que se cobra con Polar. Con el cobro propio es mejor parar que generar textos falsos.
+ */
+export function polarOnly(billing: PolarBilling | CustomBilling | undefined): PolarBilling | undefined {
+  if (billing?.provider === 'custom') {
+    throw new Error(
+      'ax.config.json es válido, pero esta versión todavía no sabe generar el paquete con tu propio cobro ' +
+        '(provider "custom"): falta adaptar los textos, que hoy solo hablan de Polar.',
+    )
+  }
+  return billing
+}
+
+/**
  * Aviso para la documentación generada cuando las herramientas de pago cobran en el sandbox de Polar (entorno de
  * pruebas): así nadie confunde una demo con un producto que cobra de verdad. `undefined` si no aplica.
  */
@@ -148,17 +163,20 @@ export function testPaymentsNotice(
  * Texto de cobro para la documentación de una herramienta de pago: el mismo que AX-Deploy añade a su descripción en
  * el servidor MCP (precio, Polar y que llamarla sin licencia es gratis y seguro). `undefined` si no aplica.
  */
-export function paidNoticeFor(billing: PolarBilling | undefined, tier: Tier): string | undefined {
+export function paidNoticeFor(anyBilling: PolarBilling | CustomBilling | undefined, tier: Tier): string | undefined {
+  const billing = polarOnly(anyBilling)
   return billing && tier === 'paid' ? paidToolNotice(polarOffer(billing)) : undefined
 }
 
 /** `9 USD, one-time payment, through Polar.` (+ modo de pruebas) según la configuración, o `undefined` sin cobro. */
-export function priceSentenceFor(billing: PolarBilling | undefined): string | undefined {
+export function priceSentenceFor(anyBilling: PolarBilling | CustomBilling | undefined): string | undefined {
+  const billing = polarOnly(anyBilling)
   return billing ? priceSentence(polarOffer(billing)) : undefined
 }
 
 /** Versión corta para tablas y resúmenes: `9 USD, one-time, via Polar` (+ `, test mode`). */
-export function shortPriceFor(billing: PolarBilling | undefined): string | undefined {
+export function shortPriceFor(anyBilling: PolarBilling | CustomBilling | undefined): string | undefined {
+  const billing = polarOnly(anyBilling)
   if (!billing) return undefined
   const o = polarOffer(billing)
   return `${formatPrice(o.price)}, one-time, via ${o.providerName}${o.testMode ? ', test mode' : ''}`

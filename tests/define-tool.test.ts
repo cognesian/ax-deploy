@@ -95,6 +95,18 @@ describe('defineTool', () => {
     expect(() => defineTool({ ...base, tier: 'free', preview: () => 'x' })).toThrow(/paid/)
   })
 
+  it('acepta "value" (recortado) solo en herramientas de pago, en una línea y hasta 200 caracteres', () => {
+    const base = { name: 'a', tier: 'paid' as const, description: 'x', input: z.object({}), handler: () => 1 }
+    expect(defineTool({ ...base, value: '  Incluye los pasos.  ' }).value).toBe('Incluye los pasos.')
+    expect(defineTool({ ...base, value: 'x'.repeat(200) }).value).toHaveLength(200)
+    expect(defineTool(base)).not.toHaveProperty('value')
+    expect(() => defineTool({ ...base, tier: 'free', value: 'x' })).toThrow(/"value".*paid/)
+    expect(() => defineTool({ ...base, value: 'x'.repeat(201) })).toThrow(/200 caracteres/)
+    expect(() => defineTool({ ...base, value: ' ' })).toThrow(/no puede estar vacío/)
+    expect(() => defineTool({ ...base, value: 'una\ndos' })).toThrow(/una sola línea/)
+    expect(() => defineTool({ ...base, value: 5 as never })).toThrow(/texto/)
+  })
+
   it('assertToolList detecta nombres repetidos', () => {
     expect(() => assertToolList([ok(), ok()])).toThrow(/repetido/)
     expect(() => assertToolList([ok()])).not.toThrow()

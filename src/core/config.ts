@@ -5,12 +5,19 @@ import * as z from 'zod'
 /** Nombre del archivo de configuración en el proyecto del constructor (lo crea `ax-deploy init`). */
 export const CONFIG_FILE = 'ax.config.json'
 
+import { CustomBillingSchema } from '../billing/custom.js'
 import { PolarBillingSchema } from '../billing/polar.js'
 export { LICENSE_ENV_VAR, readLicenseKey } from './types.js'
 
+/** Cobro del proyecto: Polar o el propio del constructor (`custom`), nunca los dos (docs/contrato-cobro.md §3.1). */
+export const BillingSchema = z.discriminatedUnion('provider', [PolarBillingSchema, CustomBillingSchema], {
+  error: 'billing.provider debe ser "polar" o "custom" (tu propio cobro).',
+})
+export type Billing = z.output<typeof BillingSchema>
+
 /**
  * Configuración del proyecto del constructor. Solo datos públicos: los secretos nunca van aquí (§3.4).
- * Los datos de Polar (`billing`) son públicos: el ID de la organización y el enlace de compra, nunca un token.
+ * Los datos de cobro (`billing`) son públicos: identificadores, direcciones y enlaces de compra, nunca un token.
  */
 export const AxConfigSchema = z.strictObject({
   /** Nombre del paquete npm que se generará. */
@@ -52,10 +59,10 @@ export const AxConfigSchema = z.strictObject({
     .refine((a) => new Set(a.map((u) => u.toLowerCase())).size === a.length, 'Hay usuarios repetidos.')
     .optional(),
   /**
-   * Cobro de las herramientas `paid` (§5). Obligatorio si hay alguna; en la v1 solo existe Polar. Solo datos
-   * públicos: el servidor generado se ejecuta en el ordenador del comprador.
+   * Cobro de las herramientas `paid` (§5). Obligatorio si hay alguna. Solo datos públicos: el servidor
+   * generado se ejecuta en el ordenador del comprador.
    */
-  billing: PolarBillingSchema.optional(),
+  billing: BillingSchema.optional(),
   /** Versión de las reglas de negocio; va en cada `audit_receipt`. */
   rulesetVersion: z.string().min(1).default('1'),
   /** Archivo con las herramientas declaradas con defineTool(). */

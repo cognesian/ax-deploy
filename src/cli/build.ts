@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as esbuild from 'esbuild'
 import { loadConfig, type AxConfig } from '../core/config.js'
 import { assistedKits, type KitCheck } from '../generate/altas.js'
-import type { ToolInfo } from '../generate/describe.js'
+import { polarOnly, type ToolInfo } from '../generate/describe.js'
 import { ALTAS_DIR, GLAMA_JSON_FILE, glamaKit, type GlamaCheck } from '../generate/glama.js'
 import { llmsFullTxt } from '../generate/llms-full.js'
 import { LLMS_FULL_FILE, llmsTxt } from '../generate/llms-txt.js'
@@ -154,6 +154,8 @@ const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`
 export async function build(opts: BuildOptions): Promise<BuildResult> {
   const cwd = resolve(opts.cwd)
   const config: AxConfig = await loadConfig(cwd)
+  // Antes de tocar la carpeta de salida: con el cobro propio, los textos llegan en el paso 4.2b.
+  polarOnly(config.billing)
   const toolsPath = resolve(cwd, config.toolsFile)
   if (!existsSync(toolsPath)) throw new Error(`No encuentro ${config.toolsFile} en ${cwd}.`)
 

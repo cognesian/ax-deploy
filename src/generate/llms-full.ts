@@ -7,7 +7,7 @@
 import { PolarAdapter } from '../billing/polar.js'
 import type { ToolAnnotations } from '../core/types.js'
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
-import { describeParams, paidNoticeFor, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
+import { describeParams, paidNoticeFor, polarOnly, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
 import { installLines, problemIndex, problemLine, tierLabel } from './intent.js'
 
 /** Explica las anotaciones MCP en palabras (son pistas declaradas por el autor, no garantías). */
@@ -38,6 +38,7 @@ const RECEIPT_EXAMPLE = {
 export function llmsFullTxt(config: AxConfig, tools: readonly ToolInfo[]): string {
   const notice = testPaymentsNotice(config.billing, tools)
   const price = priceSentenceFor(config.billing)
+  const billing = polarOnly(config.billing)
   const paidTools = tools.filter((t) => t.tier === 'paid')
   const receipt = { ...RECEIPT_EXAMPLE, ruleset_version: config.rulesetVersion, package_version: config.version }
   const lines: string[] = [
@@ -111,11 +112,11 @@ export function llmsFullTxt(config: AxConfig, tools: readonly ToolInfo[]): strin
     '`audit_receipt` lets the user prove what was checked: same input, same `input_hash`.',
     '',
   )
-  if (paidTools.length && config.billing) {
+  if (paidTools.length && billing) {
     const first = paidTools[0]!
-    const challenge = new PolarAdapter(config.billing).createPaymentChallenge({
+    const challenge = new PolarAdapter(billing).createPaymentChallenge({
       toolName: first.name,
-      productRef: config.billing.checkoutUrl,
+      productRef: billing.checkoutUrl,
     })
     const example = {
       status: 'PAYMENT_REQUIRED',

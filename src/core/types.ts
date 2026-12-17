@@ -57,6 +57,17 @@ export const ProblemsSchema = z
   .max(10, 'Máximo 10 problemas por herramienta: elige los que más se buscan.')
   .refine((a) => new Set(a.map((p) => p.toLowerCase())).size === a.length, 'Hay problemas repetidos.')
 
+/** Texto de una sola línea: sin ninguno de los saltos de línea de Unicode. */
+export const ONE_LINE = /^[^\n\v\f\r\u0085\u2028\u2029]*$/
+
+/** Por qué compensa pagar, en palabras del constructor (docs/contrato-cobro.md §3.2). */
+export const ValueSchema = z
+  .string('"value" debe ser un texto.')
+  .trim()
+  .min(1, '"value" no puede estar vacío (o quítalo).')
+  .max(200, '"value", máximo 200 caracteres.')
+  .regex(ONE_LINE, '"value", en una sola línea.')
+
 /** Lo que el constructor escribe en `defineTool({...})`. */
 export interface ToolSpec<I extends ToolInputSchema = ToolInputSchema, O = unknown> {
   name: string
@@ -78,6 +89,12 @@ export interface ToolSpec<I extends ToolInputSchema = ToolInputSchema, O = unkno
    * el servidor MCP los añade a la descripción que ve el agente en `tools/list`.
    */
   problems?: readonly string[]
+  /**
+   * Solo para herramientas `paid`: por qué compensa pagar, en una línea (máx. 200 caracteres) y con algo que se pueda
+   * comprobar, p. ej. «Incluye los pasos para corregir cada recurso». Solo sale en `PAYMENT_REQUIRED`, marcado como
+   * afirmación del vendedor: AX-Deploy no puede verificarlo.
+   */
+  value?: string
 }
 
 /** Herramienta ya validada por `defineTool()`. */
@@ -93,6 +110,7 @@ export const ToolMetaSchema = z.strictObject({
   description: z.string().trim().min(1, 'La descripción no puede estar vacía.').max(1024),
   annotations: ToolAnnotationsSchema.optional(),
   problems: ProblemsSchema.optional(),
+  value: ValueSchema.optional(),
 })
 
 /** Recibo de auditoría que acompaña a toda respuesta (§5). */

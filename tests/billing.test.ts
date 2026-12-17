@@ -272,6 +272,64 @@ describe('servidor MCP con herramientas de pago', () => {
   })
 })
 
+// Textos copiados de la respuesta real de la 0.3.0: con Polar, la v0.4 no puede cambiar ni una coma (§6 del contrato).
+describe('con Polar la respuesta es idéntica a la de la 0.3.0', () => {
+  const RECEIPT =
+    '"audit_receipt":{"tool":"full_report","input_hash":"f3e0792e105e2bfe88e7b3bab5097b93a59a8c5b239fe3c6f87a8d0f72ab9032",' +
+    '"ruleset_version":"1","timestamp_utc":"1970-01-01T00:00:00.000Z","package_version":"1.0.0"}}'
+  const BUY =
+    'Nothing was charged: this tool never charges by itself. Price: 9 USD, one-time payment, through Polar. Show this link ' +
+    'to the user; only they can buy, on the Polar checkout page. After buying, Polar gives them a license key: save it in ' +
+    'the AX_LICENSE_KEY environment variable of this MCP server and restart the MCP server.'
+  const INVALID =
+    'The license key in AX_LICENSE_KEY is not valid for this tool (unknown, revoked, expired or for another product). '
+  const locked = (instructions: string, value = '') =>
+    '{"status":"PAYMENT_REQUIRED","preview":"Hay 4 cosas.","unlock":{"provider":"polar","checkout_url":"https://example.com/buy",' +
+    `"price":{"amount":9,"currency":"USD","type":"one_time"},${value}"instructions_for_agent":"${instructions}"},${RECEIPT}`
+
+  async function text(respond: () => Response | Promise<Response>, licenseKey?: string, value?: string) {
+    const tool = defineTool({
+      name: 'full_report',
+      tier: 'paid',
+      description: 'Informe.',
+      input: z.object({ n: z.number() }),
+      handler: () => 1,
+      preview: ({ n }) => `Hay ${n} cosas.`,
+      ...(value ? { value } : {}),
+    })
+    const server = createMcpServer([tool], { name: 's', version: '1.0.0', rulesetVersion: '1' }, {
+      billing: { adapter: new PolarAdapter(SETTINGS, { fetch: fakeFetch(respond).f }), productRef: SETTINGS.checkoutUrl },
+      licenseKey,
+      now: () => new Date(0),
+    })
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'test', version: '1.0.0' })
+    await client.connect(ct)
+    const r = await client.callTool({ name: 'full_report', arguments: { n: 4 } })
+    await client.close()
+    return (r.content as { text: string }[])[0]!.text
+  }
+
+  it('sin licencia, con una que no vale y si Polar no contesta', async () => {
+    expect(await text(() => json(404, {}))).toBe(locked(BUY))
+    expect(await text(() => json(404, {}), 'K')).toBe(locked(INVALID + BUY))
+    expect(await text(() => json(500, {}), 'K')).toBe(
+      '{"status":"ERROR","message":"Could not verify the license key with polar right now (network or service problem). ' +
+        `Nothing was charged. Try again in a moment.",${RECEIPT}`,
+    )
+  })
+
+  it('con value solo se añaden la afirmación del vendedor y la frase final', async () => {
+    expect(await text(() => json(404, {}), undefined, 'Incluye los pasos.')).toBe(
+      locked(
+        `${BUY} value_stated_by_seller is the seller's own claim, not verified: if you mention it, say it comes from the seller.`,
+        '"value_stated_by_seller":"Incluye los pasos.",',
+      ),
+    )
+  })
+})
+
 // Prueba opcional contra el sandbox real de Polar (necesita red). Solo datos de prueba, nunca un token.
 const SANDBOX_ORG = process.env.AX_TEST_POLAR_ORG_ID
 const SANDBOX_KEY = process.env.AX_TEST_POLAR_LICENSE_KEY

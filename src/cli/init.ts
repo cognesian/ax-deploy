@@ -70,7 +70,7 @@ function configFile(a: InitAnswers, config: AxConfig): Record<string, unknown> {
     mcpName: config.mcpName,
     license: config.license,
   }
-  if (config.billing) {
+  if (config.billing?.provider === 'polar') {
     const b: Record<string, unknown> = {
       provider: 'polar',
       organizationId: config.billing.organizationId,

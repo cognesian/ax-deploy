@@ -1,5 +1,5 @@
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
-import { describeParams, paidNoticeFor, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
+import { describeParams, paidNoticeFor, polarOnly, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
 import { installLines, problemIndex, problemLine, tierLabel } from './intent.js'
 
 /**
@@ -9,6 +9,7 @@ import { installLines, problemIndex, problemLine, tierLabel } from './intent.js'
 export function readmeMd(config: AxConfig, tools: readonly ToolInfo[]): string {
   const notice = testPaymentsNotice(config.billing, tools)
   const price = priceSentenceFor(config.billing)
+  const billing = polarOnly(config.billing)
   const lines: string[] = [
     `# ${config.title ?? config.name}`,
     '',
@@ -48,7 +49,7 @@ export function readmeMd(config: AxConfig, tools: readonly ToolInfo[]): string {
       '## Paid tools',
       '',
       ...(price ? [`Price: ${price}`, ''] : []),
-      ...(config.billing ? [`Buy a license: ${config.billing.checkoutUrl}`, ''] : []),
+      ...(billing ? [`Buy a license: ${billing.checkoutUrl}`, ''] : []),
       `Set your license key in the \`${LICENSE_ENV_VAR}\` environment variable of the MCP server and restart it.`,
       'Without a valid key, paid tools return `status: "PAYMENT_REQUIRED"` with the price and the checkout link.',
       'Calling a paid tool without a license is free and safe: the tool never charges anything by itself; only you',

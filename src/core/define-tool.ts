@@ -12,6 +12,7 @@ export function defineTool<I extends ToolInputSchema, O>(spec: ToolSpec<I, O>): 
     description: spec.description,
     ...(spec.annotations !== undefined ? { annotations: spec.annotations } : {}),
     ...(spec.problems !== undefined ? { problems: spec.problems } : {}),
+    ...(spec.value !== undefined ? { value: spec.value } : {}),
   })
   if (!meta.success) {
     throw new Error(`defineTool("${String(spec.name)}"): ${z.prettifyError(meta.error)}`)
@@ -26,7 +27,10 @@ export function defineTool<I extends ToolInputSchema, O>(spec: ToolSpec<I, O>): 
     if (typeof spec.preview !== 'function') throw new Error(`defineTool("${spec.name}"): "preview" debe ser una función.`)
     if (spec.tier !== 'paid') throw new Error(`defineTool("${spec.name}"): "preview" solo tiene sentido en herramientas "paid".`)
   }
-  const { annotations, problems, ...checked } = meta.data
+  if (spec.value !== undefined && spec.tier !== 'paid') {
+    throw new Error(`defineTool("${spec.name}"): "value" solo tiene sentido en herramientas "paid".`)
+  }
+  const { annotations, problems, value, ...checked } = meta.data
   return Object.freeze({
     ...spec,
     ...checked,
@@ -34,6 +38,7 @@ export function defineTool<I extends ToolInputSchema, O>(spec: ToolSpec<I, O>): 
     ...(annotations ? { annotations: Object.freeze({ ...annotations }) } : {}),
     // Problemas ya recortados (trim) y congelados.
     ...(problems ? { problems: Object.freeze([...problems]) } : {}),
+    ...(value !== undefined ? { value } : {}),
     kind: 'ax-tool' as const,
   })
 }

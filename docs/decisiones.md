@@ -999,3 +999,30 @@ Formato: fecha · decisión · fuente consultada (URL).
   - RFC 3339, §5.6: la fecha con hora exige zona horaria · https://www.rfc-editor.org/rfc/rfc3339
   - `fetch` con `redirect: "error"` · https://developer.mozilla.org/en-US/docs/Web/API/RequestInit · comprobado en Node
     24.13.1: por defecto, una redirección 307 o 308 reenvía la licencia a la dirección nueva; con `"error"`, no.
+
+### Paso 4.2a · El corazón del cobro propio (contrato `docs/contrato-cobro.md`)
+
+- 2026-12-17 · **Alcance** · decisión de Armando: configuración `custom`, campo `value`, adaptador, caché, margen de gracia y
+  `PAYMENT_REQUIRED`. La pregunta de `init`, los textos generados y el comando `test` van en el 4.2b.
+- 2026-12-17 · **Consultado:**
+  - Zod 4: `z.discriminatedUnion` y `z.url()`, que valida con `new URL()` · https://zod.dev/api. Comprobado con la versión
+    instalada: `z.url()` deja pasar `https:example.com` y espacios dentro de la dirección, y `z.iso.datetime({ offset: true })`
+    rechaza fechas sin segundos y días que no existen. Por eso las direcciones tienen su propia comprobación.
+  - `redirect: "error"` · https://developer.mozilla.org/en-US/docs/Web/API/RequestInit
+  - `AbortSignal.timeout()`: la página no aclara si corta también la lectura de la respuesta. Comprobado en un test: sí ·
+    https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static
+  - RFC 3339, §5.6: segundos y zona horaria obligatorios; admite `t` y `z` minúsculas ·
+    https://www.rfc-editor.org/rfc/rfc3339. El segundo 60 (segundo intercalar) no se admite: cuenta como fecha que no se
+    entiende.
+- 2026-12-17 · **`src/billing/license-check.ts`, pieza común** de Polar y del cobro propio: caché y margen de gracia.
+- 2026-12-17 · **La caché de Polar no se recorta por `expires_at`:** el SPEC §14.1 y el contrato §7 dicen que en Polar solo
+  cambia la gracia. El recorte se aplica solo al cobro propio.
+- 2026-12-17 · **El `ERROR` de Polar conserva su texto de hoy;** el texto nuevo del §7 es el del cobro propio.
+- 2026-12-17 · **`sandbox` en el cobro propio** añade «Test mode: no real money is charged.» a las instrucciones. El contrato
+  pide el aviso, pero no fija la frase.
+- 2026-12-17 · **Freno provisional:** con `provider: "custom"`, `build` (y `test`, que lo usa) se detiene con un mensaje claro,
+  porque los textos generados solo hablan de Polar. Es `polarOnly()` en `src/generate/describe.ts`, y se quita en el 4.2b.
+  Por lo mismo, `offer` es opcional en `BillingAdapter`: el cobro propio aún no añade el aviso de precio a la descripción.
+- 2026-12-17 · **El `https` en los tests** (contrato §10, punto 9): `tests/validation-server.ts` desvía
+  `https://pagos.example.com` a un servidor local usando el hueco `fetch` que el adaptador de Polar ya tenía para tests. El
+  producto no admite `http` en ningún caso.

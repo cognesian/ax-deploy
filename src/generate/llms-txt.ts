@@ -1,5 +1,5 @@
 import { LICENSE_ENV_VAR, type AxConfig } from '../core/config.js'
-import { describeParams, paidNoticeFor, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
+import { describeParams, paidNoticeFor, polarOnly, priceSentenceFor, testPaymentsNotice, type ToolInfo } from './describe.js'
 import { claudeAddCommand, problemIndex, problemLine } from './intent.js'
 import { skillName } from './skill-md.js'
 
@@ -43,6 +43,7 @@ export function llmsTxt(config: AxConfig, tools: readonly ToolInfo[]): string {
   if (tools.some((t) => t.tier === 'paid')) {
     const notice = testPaymentsNotice(config.billing, tools)
     const price = priceSentenceFor(config.billing)
+    const billing = polarOnly(config.billing)
     lines.push(
       '### Paid tools',
       '',
@@ -51,7 +52,7 @@ export function llmsTxt(config: AxConfig, tools: readonly ToolInfo[]): string {
       'Without a valid key they return `status: "PAYMENT_REQUIRED"` with a short free `preview`, `unlock.price` and',
       '`unlock.checkout_url`: show that link to the user. Calling a paid tool without a license is free and safe:',
       'the tool never charges anything by itself.',
-      ...(config.billing ? ['', `Buy a license: ${config.billing.checkoutUrl}`] : []),
+      ...(billing ? ['', `Buy a license: ${billing.checkoutUrl}`] : []),
       ...(notice ? ['', notice] : []),
       '',
     )
