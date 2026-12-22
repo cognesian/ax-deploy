@@ -1,7 +1,7 @@
 # Contrato de cobro · «Trae tu propio cobro» (v0.4, paso 4.1)
 
 > **Estado: diseño aprobado por Armando el 2026-12-16**, con el margen de gracia (§7) añadido por él.
-> No hay nada programado. Alcance en [SPEC.md](SPEC.md) §14.
+> **Programado** en los pasos 4.2a a 4.2c (2026-12-17), para AX-Deploy 0.4. Alcance en [SPEC.md](SPEC.md) §14.
 > Fecha: 2026-12-16. Versión del contrato: **1**.
 
 ## 1. La idea en un minuto
@@ -390,20 +390,25 @@ entregar una licencia por producto.
 
 ## 10. Lo que no se puede decidir sin probarlo
 
+Se conserva la numeración. Lo resuelto lleva su fecha; lo demás sigue abierto.
+
 1. **Dodo:** si su comprobación pública acepta licencias de otros vendedores. Su documentación no lo aclara.
 2. **LicenseSeat:** el nombre exacto de los campos de producto y caducidad en su respuesta. No se pudo leer el esquema
    completo.
-3. **Entrega de la licencia** al pagar con enlaces fijos de Stripe y MercadoPago: se verá al escribir las recetas (4.3).
+3. **Entrega de la licencia** al pagar. **Resuelto con Stripe** (2026-12-22): su enlace fijo lleva al comprador a una página del
+   constructor que enseña la licencia. Probado en modo de prueba; la entrega por email, no. **MercadoPago sigue sin probar**: no
+   tiene enlace fijo, y la guía da otra receta.
 4. **Los agentes:** si de verdad enseñan todas las formas de pago y atribuyen `value` al vendedor. Hay que verlo en una sesión
    real.
 5. **Los 10 segundos:** si bastan cuando el servicio gratuito del constructor estaba «dormido».
-6. **Cloudflare:** si acepta nuestro `User-Agent`.
+6. **Cloudflare:** si acepta nuestro `User-Agent`. **Resuelto** (2026-12-17): lo acepta en `*.workers.dev`, con estado 200 y sin
+   redirección.
 7. **El reloj del comprador:** si va adelantado, una licencia con fecha puede parecer caducada antes de tiempo. A Polar le
    pasa igual; hoy, con pago único, casi no afecta.
 8. **El margen de gracia:** cuánto ayuda de verdad, porque se pierde al reiniciar y los clientes MCP pueden reiniciar el
    servidor a menudo.
-9. **El servidor de prueba del paso 4.6:** un servidor local normal no usa `https`, y el contrato lo exige. Se resolverá en el
-   test, sin abrir una excepción en el producto.
+9. **El servidor de prueba del paso 4.6:** un servidor local normal no usa `https`, y el contrato lo exige. **Resuelto**
+   (2026-12-17): los tests desvían la dirección `https` a un servidor local, sin ninguna excepción en el producto.
 
 Antes de publicar, el constructor debe probar una licencia real con `ax-deploy test --with-license`. Es lo que detecta una
 dirección mal escrita o un `productId` que no coincide, un error que pediría pagar otra vez a todos los compradores.

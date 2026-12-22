@@ -1369,3 +1369,31 @@ faltar un dato en la pregunta. Significa «no entiendo la pregunta», no «la li
   las extensiones (experimentales).
 - **Comprobado:** el paquete de `tests/fixtures/demo` generado con cada versión, empaquetado, instalado aparte y arrancado por
   stdio, da las mismas respuestas a `initialize`, `tools/list` y `tools/call` con cada revisión de 2024-10-07 a 2025-11-25.
+
+### Paso 4.6 · Lo aprendido al construir una dirección de validación real
+
+- 2026-12-22 · **De dónde sale:** de construir una dirección con Cloudflare Workers + D1 y Stripe en modo de prueba, siguiendo la guía
+  como un constructor (pasos 4.6b y 4.6c). Salieron 22 fallos; se aplican todos en la guía (español e inglés), el contrato y `test`.
+- 2026-12-22 · **Decisiones de Armando:**
+  - El mensaje de `test` ante un «no vale» lista cuatro causas: no existe o está mal copiada; anulada (devuelta o en disputa);
+    caducada; de otro producto.
+  - Cualquier disputa anula la licencia, también una consulta previa del banco (`warning_…`). Se reactiva a mano, y solo si se
+    cierra a favor del vendedor. La guía da el comando.
+  - `cf`: la guía solo dice que su aviso no es un error y que se puede seguir con `wrangler`.
+  - Un constructor con servidor propio que habla con Polar debe fijar `Polar-Version` y la `api_version` de sus avisos. AX-Deploy
+    sigue sin fijarla (paso 4.5): sus paquetes instalados no se actualizan solos.
+  - La guía lleva un apartado «Qué está probado», con fecha.
+- 2026-12-22 · **Consultado:**
+  - Stripe: reintentos, orden y reenvío · https://docs.stripe.com/webhooks. *Snapshot* y *thin* ·
+    https://docs.stripe.com/event-destinations. Tarjetas de disputa · https://docs.stripe.com/testing#disputes. Estados ·
+    https://docs.stripe.com/api/disputes/object. Claves · https://docs.stripe.com/keys/restricted-api-keys. `payment_status` ·
+    https://docs.stripe.com/api/checkout/sessions/object
+  - Cloudflare: `wrangler login` · https://developers.cloudflare.com/workers/wrangler/commands/general/. `cf` y D1 ·
+    https://developers.cloudflare.com/d1/get-started/. D1 en local ·
+    https://developers.cloudflare.com/d1/best-practices/local-development/. `redact_query_string` ·
+    https://developers.cloudflare.com/workers/wrangler/configuration/. Email · https://developers.cloudflare.com/email-service/
+  - Resend, dominio propio · https://resend.com/docs/dashboard/domains/introduction
+  - Polar: versiones · https://polar.sh/docs/api-reference/current/versioning. Avisos ·
+    https://polar.sh/docs/integrate/webhooks/endpoints. No dice qué pasa con los avisos de una versión retirada.
+- 2026-12-22 · **Comprobado en local** con wrangler: el código de ejemplo, las tablas, el ensayo del §9.4 y los comandos de
+  reactivar. `redact_query_string` sin `"enabled": true` hace fallar a `wrangler`: la guía pone los dos.

@@ -6,9 +6,9 @@ Guía para cobrar tus herramientas de pago con Stripe, MercadoPago u otro servic
 
 > - Necesita **AX-Deploy 0.4 o posterior**.
 > - Son **recetas y ejemplos, no código que mantengamos**. Las pasarelas cambian a menudo: antes de construir nada, abre
->   los enlaces oficiales. Todos se leyeron el **2026-12-17**.
-> - Se ha escrito leyendo documentación. **Nada se ha probado con una cuenta real** de Stripe, MercadoPago, Dodo ni
->   LicenseSeat.
+>   los enlaces oficiales. Se leyeron entre el **2026-12-17** y el **2026-12-22**.
+> - La receta de **Stripe con Cloudflare se ha probado en modo de prueba**, sin dinero real. **MercadoPago, Dodo y LicenseSeat
+>   no se han probado**: están escritos leyendo su documentación. El detalle, en el [apartado 12](#12-qué-está-probado).
 > - Lo que manda es el [contrato de cobro](contrato-cobro.md). Si esta guía dice otra cosa, vale el contrato.
 
 1. [En dos minutos](#1-en-dos-minutos)
@@ -22,6 +22,7 @@ Guía para cobrar tus herramientas de pago con Stripe, MercadoPago u otro servic
 9. [Probarlo antes de publicar](#9-probarlo-antes-de-publicar)
 10. [Prompt para tu agente](#10-prompt-para-tu-agente)
 11. [Límite que no cambia](#11-límite-que-no-cambia)
+12. [Qué está probado](#12-qué-está-probado)
 
 ## 1. En dos minutos
 
@@ -92,7 +93,7 @@ Tu dirección contesta con **estado 200** y un JSON, tanto si la licencia vale c
 { "contract": 1, "valid": true, "product": "informe-web" }
 ```
 
-**No vale**: no existe, la anulaste o devolviste el dinero → se enseñan las formas de pago
+**No vale**: no existe, la anulaste, devolviste el dinero o el pago está en disputa → se enseñan las formas de pago
 
 ```json
 { "contract": 1, "valid": false }
@@ -176,25 +177,31 @@ Avisos:
 - **Al pasar el límite diario, da errores hasta el día siguiente.** El plan de pago empieza en 5 USD al mes.
   ([precios](https://developers.cloudflare.com/workers/platform/pricing/))
 
-Pasos, con `wrangler`, la herramienta de terminal de Cloudflare:
+Pasos, con `wrangler`, la herramienta de terminal de Cloudflare. **El orden importa:** Stripe te pedirá la dirección de tu
+servidor, y no la tienes hasta publicarlo.
 
-1. `npm create cloudflare@latest -- mi-cobro` crea el proyecto.
-2. `npx wrangler d1 create licencias` crea la base de datos. Di que sí cuando ofrezca añadirla a la
+1. `npm create cloudflare@latest -- mi-cobro` crea el proyecto. Entra en su carpeta con `cd mi-cobro`.
+2. `npx wrangler login` abre el navegador para entrar en tu cuenta de Cloudflare. Sin esto, los pasos siguientes fallan.
+   ([entrar](https://developers.cloudflare.com/workers/wrangler/commands/general/))
+3. `npx wrangler d1 create licencias` crea la base de datos. Di que sí cuando ofrezca añadirla a la
    configuración, y pon `DB` como nombre del enlace (*binding*).
-3. Guarda la tabla de abajo en `schema.sql` y créala con `npx wrangler d1 execute licencias --remote --file=./schema.sql`.
-4. Las claves de tu pasarela, una a una, con `npx wrangler secret put NOMBRE`. Nunca en un archivo del proyecto.
-   ([secretos](https://developers.cloudflare.com/workers/configuration/secrets/))
-5. `npx wrangler deploy` publica la dirección.
+4. Guarda las tablas de abajo en `schema.sql` y créalas con `npx wrangler d1 execute licencias --remote --file=./schema.sql`.
+5. `npx wrangler deploy` publica la dirección y te la enseña. Todavía no puede cobrar: faltan las claves.
+6. Con esa dirección, prepara tu pasarela (apartado 4): la página de «gracias» y la dirección de avisos.
+7. Guarda las claves de la pasarela, una a una, con `npx wrangler secret put NOMBRE`. Te pide el valor en la terminal. Nunca en
+   un archivo del proyecto. ([secretos](https://developers.cloudflare.com/workers/configuration/secrets/))
+8. Escribe en `wrangler.jsonc` qué producto vende cada enlace de pago (receta 4.1, paso 3) y repite `npx wrangler deploy`.
 
-Cloudflare recomienda ahora para proyectos nuevos otra herramienta, `cf`; sus equivalentes están en la
-[guía de D1](https://developers.cloudflare.com/d1/get-started/).
+`wrangler` puede avisarte de que Cloudflare recomienda ahora otra herramienta, `cf`. No es un error: puedes seguir con
+`wrangler`, que es con lo que se ha probado esta receta. ([las dos, en la guía de D1](https://developers.cloudflare.com/d1/get-started/))
 
 ### Ejemplo de la dirección
 
 > **Ejemplo, no mantenido.** Enseña la idea; revísalo antes de usarlo. Solo contesta a la pregunta «¿vale?»: crear y
 > entregar las licencias es el apartado 4.
 
-La tabla, una fila por licencia vendida:
+Las tablas. La primera tiene una fila por licencia vendida; la segunda recuerda los pagos devueltos o en disputa (receta 4.1,
+paso 15):
 
 ```sql
 CREATE TABLE licenses (
@@ -203,7 +210,11 @@ CREATE TABLE licenses (
   purchase_id TEXT NOT NULL UNIQUE,           -- id de la compra: una compra, una licencia
   payment_id  TEXT,                           -- id del pago, para encontrarla si devuelves el dinero
   status      TEXT NOT NULL DEFAULT 'active', -- 'active' o 'revoked'
-  valid_until TEXT                            -- vacío = no caduca; si no, 2027-12-16T00:00:00Z
+  valid_until TEXT                            -- NULL = no caduca; si no, 2027-12-16T00:00:00Z
+);
+
+CREATE TABLE refunded_payments (
+  payment_id TEXT PRIMARY KEY                 -- pago devuelto o en disputa
 );
 ```
 
@@ -214,28 +225,39 @@ La dirección, `src/index.ts`:
 interface Env { DB: D1Database }
 type Sale = { product: string; status: string; valid_until: string | null }
 
+const error = (name: string, status: number) => Response.json({ error: name }, { status })
+
 export default {
   async fetch(request, env) {
-    if (new URL(request.url).pathname !== '/api/license/validate') return Response.json({ error: 'not_found' }, { status: 404 })
-    if (request.method !== 'POST') return Response.json({ error: 'use_post' }, { status: 405 })
+    if (new URL(request.url).pathname !== '/api/license/validate') return error('not_found', 404)
+    if (request.method !== 'POST') return error('use_post', 405)
 
-    let key: unknown
+    let body: { contract?: unknown; license_key?: unknown } | null = null
     try {
-      key = (await request.json<{ license_key?: unknown }>()).license_key
+      body = await request.json()
     } catch {}
-    if (typeof key !== 'string' || key === '' || key.length > 512) return Response.json({ error: 'bad_request' }, { status: 400 })
+    const key = body?.license_key
+    // Una pregunta mal hecha, o en otra versión del contrato, es un error: no es una licencia mala.
+    if (body?.contract !== 1 || typeof key !== 'string' || key === '' || key.length > 512) return error('bad_request', 400)
 
+    let timer: ReturnType<typeof setTimeout> | undefined
     try {
-      const sale = await env.DB.prepare('SELECT product, status, valid_until FROM licenses WHERE license_key = ?')
-        .bind(key)
-        .first<Sale>()
-      const expired = sale?.valid_until ? Date.parse(sale.valid_until) <= Date.now() : false
+      // Si la base de datos no contesta en 5 segundos, dejamos de esperar.
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('timeout')), 5000)
+      })
+      const query = env.DB.prepare('SELECT product, status, valid_until FROM licenses WHERE license_key = ?').bind(key)
+      const sale = await Promise.race([query.first<Sale>(), timeout])
+      const expires = sale?.valid_until == null ? Infinity : Date.parse(sale.valid_until)
+      if (Number.isNaN(expires)) throw new Error('bad date')
       // Aquí sí estamos seguros: la base de datos ha contestado.
-      if (!sale || sale.status !== 'active' || expired) return Response.json({ contract: 1, valid: false })
+      if (!sale || sale.status !== 'active' || expires <= Date.now()) return Response.json({ contract: 1, valid: false })
       return Response.json({ contract: 1, valid: true, product: sale.product, valid_until: sale.valid_until })
     } catch {
       // No hemos podido mirar: un error, nunca «no vale».
-      return Response.json({ error: 'try_again' }, { status: 503 })
+      return error('try_again', 503)
+    } finally {
+      clearTimeout(timer)
     }
   },
 } satisfies ExportedHandler<Env>
@@ -268,7 +290,7 @@ Avisos:
 
 ## 4. Recetas
 
-Las tres siguen el mismo camino:
+Las recetas 4.1 a 4.3 siguen el mismo camino:
 
 1. El comprador paga en la página de la pasarela.
 2. La pasarela **avisa** a tu servidor (un *webhook*: una llamada automática a otra dirección tuya).
@@ -281,11 +303,19 @@ Lo que vale para todas:
 - **Licencias imposibles de adivinar**, hechas al azar por el ordenador (`crypto.randomUUID()` sirve). Nunca números seguidos
   ni el email. Hasta 512 caracteres y en una sola línea.
 - **Una compra, una licencia.** Los avisos pueden llegar repetidos. En la tabla del ejemplo lo impide `purchase_id UNIQUE`.
+- **Los avisos pueden llegar desordenados**: una devolución o una disputa, antes que la compra. En ese caso, la licencia tiene
+  que nacer anulada (receta 4.1, paso 15).
 - **Guárdala antes de enseñarla.** Si el comprador la usa y aún no está en tu tabla, el «no vale» se recuerda 10 minutos.
 - **El precio y el producto los pone tu servidor**, nunca lo que llega del navegador.
 - **Dile al comprador qué hacer con ella**, junto a la licencia: «Guárdala en la variable `AX_LICENSE_KEY` del servidor MCP y
   reinícialo».
 - **Las claves, en los secretos de tu plataforma.** Las de prueba y las reales son distintas.
+
+> **Manda la licencia también por email.** Si solo sale en la página de «gracias», quien cierre la ventana antes de copiarla
+> depende de haber guardado ese enlace. Necesitas un servicio de envío y, normalmente, un dominio propio. Por ejemplo,
+> [Resend](https://resend.com/docs/dashboard/domains/introduction), que exige un dominio tuyo verificado, o el
+> [servicio de email de Cloudflare](https://developers.cloudflare.com/email-service/), en pruebas (*beta*), que solo escribe a
+> cualquier comprador con el plan de pago.
 
 ### 4.1 Stripe
 
@@ -294,42 +324,98 @@ Lo que vale para todas:
 1. En el panel de Stripe, dentro de un **entorno de prueba** (*sandbox*), crea el producto y un **enlace de pago** (*Payment
    Link*). No hace falta código. ([enlaces de pago](https://docs.stripe.com/payment-links))
 2. Crea **un enlace por producto**, con cantidad fija de 1.
-3. Copia su identificador, que empieza por `plink_`. **No es** la dirección `buy.stripe.com/…`. Anota en tu servidor a qué
-   producto corresponde: `plink_… → informe-web`.
+3. Copia su identificador, que empieza por `plink_`. Está en la barra de direcciones del navegador al abrir el enlace de pago en
+   el panel. **No es** la dirección `buy.stripe.com/…`. Anota en la configuración de tu servidor a qué producto corresponde. En
+   Cloudflare, en `wrangler.jsonc`, junto al ajuste del paso 9:
+
+   ```jsonc
+   "vars": {
+     "SOLO_COMPRAS_DE_PRUEBA": "true", // "false" para vender de verdad
+     "PRODUCTOS": { "plink_…": "informe-web" }
+   }
+   ```
+
 4. En «Después del pago», elige no mostrar la página de confirmación y pon tu página de entrega:
    `https://pagos.example.com/gracias?session_id={CHECKOUT_SESSION_ID}`. Stripe rellena esa última parte.
    ([después del pago](https://docs.stripe.com/payment-links/post-payment))
 
 **Recibir el aviso de «pagado»**
 
-5. Da de alta en Stripe la dirección de avisos de tu servidor, con `checkout.session.completed` y
-   `checkout.session.async_payment_succeeded`. El segundo es para pagos que tardan días, como una domiciliación.
-   ([entrega](https://docs.stripe.com/checkout/fulfillment))
-6. **Comprueba la firma** (`Stripe-Signature`) con la librería oficial y el secreto `whsec_…` de esa dirección. Necesita el
+5. En el panel, en **Webhooks**, da de alta la dirección de avisos de tu servidor y marca estos **cuatro avisos**. Es más fácil
+   encontrarlos con el buscador que desplegando los grupos. ([entrega](https://docs.stripe.com/checkout/fulfillment) ·
+   [tipos de aviso](https://docs.stripe.com/api/events/types))
+
+   | Aviso | Cuándo llega |
+   |---|---|
+   | `checkout.session.completed` | El comprador ha terminado la compra |
+   | `checkout.session.async_payment_succeeded` | Se ha cobrado un pago que tarda días, como una domiciliación |
+   | `charge.refunded` | Has devuelto dinero, todo o una parte |
+   | `charge.dispute.created` | El comprador ha reclamado a su banco |
+
+6. Elige el formato **completo (*snapshot*)**, no el ligero (*thin*), aunque Stripe recomiende el ligero para proyectos nuevos:
+   esta receta lee la compra dentro del propio aviso. En el panel en español se elige en «Estilo de la carga útil», donde
+   *snapshot* se llama **«Resumen»** y *thin*, «Breve» (en su documentación, «Ligero»).
+   ([formatos](https://docs.stripe.com/event-destinations))
+7. **Comprueba la firma** (`Stripe-Signature`) con la librería oficial y el secreto `whsec_…` de esa dirección. Necesita el
    mensaje tal como llegó, sin tocar. Sin firma válida, recházalo. ([avisos](https://docs.stripe.com/webhooks))
-7. Sigue solo si `payment_status` **no es `unpaid`**.
+8. Sigue solo si `payment_status` **es `paid`**. `unpaid` significa que aún no se ha cobrado, y `no_payment_required`, que no
+   había nada que cobrar: en un pago único no debería salir.
+9. **Separa las compras de prueba de las reales** con un ajuste a la vista, como `SOLO_COMPRAS_DE_PRUEBA`: ni un secreto ni algo
+   fijo en el código. Si está en `"true"` y llega una compra real (`livemode: true`), contesta con un error, no con un 200: así
+   Stripe insiste y el fallo se ve en su panel. **Ojo:** si vendes con el ajuste en `"true"`, quien pague se queda sin licencia.
+10. **Si no has podido guardar la venta, contesta con un error** (por ejemplo, 503). Stripe lo repite durante un máximo de 3 días; en
+    modo de prueba, 3 veces en unas horas.
 
 **Crear, guardar y entregar**
 
-8. Mira el campo `payment_link` del aviso y busca su producto en tu lista. Si no está, no crees ninguna licencia: será otra
-   venta tuya. ([datos de la compra](https://docs.stripe.com/api/checkout/sessions/object))
-9. Crea la licencia y guárdala con el **producto**, el identificador de la compra (`cs_…`) y el del pago (`payment_intent`),
-   que necesitarás para las devoluciones.
-10. Enséñala en tu página de entrega. Antes, pregunta a Stripe por ese `session_id` y comprueba que está pagado: quien llega a
-    la página no siempre ha pagado. Si el aviso aún no ha llegado, la página puede crear la licencia con el mismo código.
-11. Mándala también por email. Hay quien paga y cierra la ventana antes de verla.
+11. Mira el campo `payment_link` del aviso y busca su producto en tu lista. Si no está, no crees ninguna licencia: será otra
+    venta tuya. ([datos de la compra](https://docs.stripe.com/api/checkout/sessions/object))
+12. Crea la licencia y guárdala con el **producto**, el identificador de la compra (`cs_…`) y el del pago (`payment_intent`),
+    que necesitarás para las devoluciones.
+13. Enséñala en tu página de entrega. Antes, pregunta a Stripe por ese `session_id` y comprueba que está pagado: quien llega a
+    la página no siempre ha pagado. Si el aviso aún no ha llegado, la página puede crear la licencia con el mismo código. Protege
+    esa página como dice el apartado 8.
+14. **Mándala también por email** (aviso del principio de este apartado).
 
-**Devoluciones**
+**Devoluciones y disputas**
 
-12. Añade `charge.refunded` y `charge.dispute.created`, y marca esa licencia como `revoked`. `charge.refunded` salta también
-    con devoluciones **parciales**: decide qué haces con ellas.
-    ([tipos de aviso](https://docs.stripe.com/api/events/types))
+15. Con `charge.refunded` o `charge.dispute.created`, marca esa licencia como `revoked` **y apunta el pago** en
+    `refunded_payments`. Stripe no garantiza el orden de los avisos: al crear una licencia, mira en la misma operación si su pago
+    está en esa tabla y, si está, guárdala ya como `revoked`. En nuestra prueba, la disputa y la compra llegaron en el mismo
+    segundo.
+16. `charge.refunded` salta también con devoluciones **parciales**. Si solo quieres anular con las completas, comprueba que
+    `refunded` sea `true`.
+17. **Una disputa anula la licencia**, también si es una consulta previa del banco (su estado empieza por `warning_`). Es lo más
+    sencillo, pero un comprador legítimo puede quedarse sin herramienta mientras se resuelve.
+    ([disputas](https://docs.stripe.com/disputes/how-disputes-work))
 
-**Clave:** usa una con los permisos justos (`rk_…`), no la general. A los usuarios nuevos, Stripe se las presenta ahora como
-«claves secretas». ([claves](https://docs.stripe.com/keys/restricted-api-keys))
+**Reactivar una licencia tras una disputa**
 
-**Para vender de verdad**, repite el producto, el enlace, la lista `plink_…` y la dirección de avisos en tu cuenta real. Un enlace
-de prueba se reconoce porque empieza por `https://buy.stripe.com/test_`.
+> **Solo cuando la disputa se haya cerrado a tu favor**: estado `won` en Stripe, o `warning_closed` si era una consulta que no
+> llegó a disputa. Nunca mientras siga abierta, ni si devolviste el dinero.
+
+En el ejemplo de Cloudflare + D1, con el identificador del pago (`pi_…`), que ves en el panel de Stripe:
+
+```bash
+npx wrangler d1 execute licencias --remote --command "UPDATE licenses SET status = 'active' WHERE payment_id = 'pi_…'"
+```
+
+O con el de la compra (`cs_…`):
+
+```bash
+npx wrangler d1 execute licencias --remote --command "UPDATE licenses SET status = 'active' WHERE purchase_id = 'cs_…'"
+```
+
+El comprador puede tardar hasta 10 minutos en notarlo, o menos si reinicia el servidor MCP. Si después reenvías a mano el aviso de
+la disputa, la licencia se anula otra vez.
+
+**Clave:** usa una con un solo permiso, **leer *Checkout Sessions***, no la general. En el panel: **+ Crea una clave secreta** →
+**Crea tu propia integración** → **Permisos personalizados** → *Checkout Sessions*: **Lectura**. Aunque el botón diga «clave
+secreta», has creado la limitada si empieza por `rk_` (`rk_test_…` en modo de prueba); la general empieza por `sk_`.
+([claves](https://docs.stripe.com/keys/restricted-api-keys))
+
+**Para vender de verdad**, repite el producto, el enlace, la lista `plink_…`, la clave y la dirección de avisos en tu cuenta real, y
+pon `SOLO_COMPRAS_DE_PRUEBA` en `"false"`. Un enlace de prueba se reconoce porque empieza por `https://buy.stripe.com/test_`.
 
 ### 4.2 MercadoPago (Orders)
 
@@ -445,6 +531,25 @@ servidor.
 Con cualquiera de los dos, dependes de otra empresa: si cierra o sube precios, afecta a quien ya pagó. Tener tu propia
 dirección en medio te deja cambiar de servicio sin tocar los paquetes instalados.
 
+### 4.4 Si tienes tu propio servidor con Polar
+
+**Si solo usas AX-Deploy con Polar, sáltate esto.** Es para quien además tiene un servidor o unos scripts suyos que hablan con
+Polar: una página de compra, un receptor de avisos o una tarea automática.
+
+Polar cambia de versión cada trimestre. ([versiones](https://polar.sh/docs/api-reference/current/versioning))
+
+- **En tus peticiones, fija la versión** con la cabecera `Polar-Version`, por ejemplo `Polar-Version: 2026-10`. Sin ella, Polar usa la
+  vigente, que cambia sola. Su librería oficial la pone por ti, según la versión que importes (`@polar-sh/sdk/2026-10`).
+- **Los avisos (*webhooks*) van aparte.** Cada dirección de avisos tiene su propia `api_version`, que se elige al darla de alta.
+  Cambiar la versión de tus peticiones no cambia la de los avisos: actualiza las dos.
+  ([avisos](https://polar.sh/docs/integrate/webhooks/endpoints))
+- **Fijarla te obliga a actualizarla.** Cada versión dura unos 9 meses. Después se retira, y las peticiones que la pidan reciben
+  un error 404. Qué pasa con los avisos de una versión retirada, su documentación no lo aclara. Apúntate revisarlo cada trimestre
+  ([cambios](https://polar.sh/docs/changelog/api)) y prueba antes en su entorno de pruebas.
+
+**AX-Deploy no la fija, a propósito.** Los paquetes que ya tienen tus compradores no se actualizan solos: con una versión retirada,
+dejarían de comprobar licencias. Tu servidor sí lo puedes actualizar tú.
+
 ## 5. Varias formas de pago, una sola dirección
 
 Puedes ofrecer hasta 5 formas de pago, cada una con su precio y su moneda, pero **`validateUrl` es una sola**. Tiene que conocer
@@ -549,6 +654,11 @@ Pasa, como mucho, una vez por hora y programa abierto, si la licencia vale y tu 
 - **No guardes licencias en los registros** (*logs*). Una licencia es como una llave. En Cloudflare, los registros automáticos no
   incluyen el contenido de la petición, pero todo lo que escribas con `console.log` sí se guarda, y la IP puede aparecer en las
   cabeceras. ([registros](https://developers.cloudflare.com/workers/observability/logs/workers-logs/))
+- **Protege la página de «gracias».** Su dirección lleva el identificador de compra (`?session_id=cs_…`), y con ella se puede ver la
+  licencia. En Cloudflare, escribe en `wrangler.jsonc` `"observability": { "enabled": true, "redact_query_string": true }`: oculta en
+  los registros lo que va detrás de `?`. Y que la página conteste con las cabeceras `Cache-Control: no-store` y
+  `Referrer-Policy: no-referrer`, para que no se guarde copia ni se filtre su dirección a otras webs.
+  ([ajuste](https://developers.cloudflare.com/workers/wrangler/configuration/))
 - **La IP puede identificar a una persona**: el RGPD la pone como ejemplo en su considerando 30.
   ([RGPD, BOE](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807)) No la guardes si no la necesitas, y borra los registros
   pronto.
@@ -582,6 +692,10 @@ de la terminal (macOS y Linux):
 read -rs AX_LICENSE_KEY && export AX_LICENSE_KEY
 ```
 
+**Parecerá que la terminal se ha colgado, pero está esperando:** pega la licencia, aunque no se vea nada, y pulsa Intro. Si usas
+oh-my-zsh y al abrir la terminal te pregunta si quieres actualizar, contesta antes: esa pregunta puede comerse el primer carácter, y
+una licencia buena saldría como «no vale».
+
 ```bash
 npx ax-deploy test --with-license
 ```
@@ -594,7 +708,7 @@ cuenta.
 | Qué dice | Qué pasa | Qué mirar |
 |---|---|---|
 | `licencia válida según https://…` | Todo bien | Nada |
-| `la licencia de AX_LICENSE_KEY no vale para este producto` | Tu dirección ha contestado, pero con un «no», con otro producto o con una fecha pasada. Si publicas así, **pedirás pagar otra vez a todos tus compradores** | Que la licencia esté en tu tabla y activa, y que `product` sea idéntico a `productId` |
+| `la licencia de AX_LICENSE_KEY no vale para este producto` | Tu dirección ha contestado, pero con un «no», con otro producto o con una fecha pasada. Si publicas así, **pedirás pagar otra vez a todos tus compradores** | Las cuatro causas: **no existe o está mal copiada** (pégala otra vez y mira si llegó el aviso de pago); está **anulada**, por una devolución o una disputa; ha **caducado**; o es **de otro producto** (`product` tiene que ser idéntico a `productId`) |
 | `no se pudo comprobar la licencia en https://…` | No contesta, o no como pide el contrato. Tus compradores verían un error, no una petición de pago | La dirección bien escrita, sin redirección, estado 200, menos de 10 segundos, y `"contract": 1`, `valid` y `product` |
 | `--with-license necesita una licencia de prueba` | No has guardado la licencia | Repite el primer comando, en la misma terminal |
 | `error con el input de ejemplo: …` | La licencia vale; lo que falla es tu herramienta | El mensaje que sigue, y el ejemplo de entrada en `ax.tools.ts` |
@@ -603,14 +717,66 @@ cuenta.
 **4. Prueba también lo que `test` no ve:**
 
 - Compra dos productos tuyos, si los tienes: la licencia de uno no debe abrir el otro.
-- Repite un aviso de pago desde el panel de la pasarela: no debe salir una segunda licencia.
+- Repite un aviso de pago desde el panel de la pasarela: no debe salir una segunda licencia. En Stripe: **Webhooks** → tu
+  dirección → **Entregas de eventos** → abre el aviso → **«Vuelve a enviarlo»** (su documentación lo llama «Reenviar»).
 - Devuelve una compra de prueba: tu dirección debe contestar `valid: false`. Un programa ya abierto puede tardar hasta 1 hora en
   enterarse.
-- Simula que tu base de datos no responde: debe salir un 503, no `valid: false`.
+- Prueba una disputa en Stripe con la tarjeta `4000 0000 0000 0259`: el pago sale bien y la disputa se crea en el momento. La
+  licencia debe quedar anulada. Para una disputa que llega poco después, Stripe ofrece la `4061 2199 4639 3810`, y para una
+  consulta previa del banco, la `4000 0000 0000 1976`; estas dos no las hemos probado.
+  ([tarjetas](https://docs.stripe.com/testing#disputes))
+- Prueba en tu ordenador una licencia anulada, una caducada y la base de datos caída, como se explica aquí debajo.
 - Compara los precios de `ax.config.json` con los que se cobran. AX-Deploy no puede comprobarlo.
 
-**5. Antes de vender:** pon los enlaces reales, quita `sandbox`, **anula las licencias de prueba** (si no, abren la versión real)
-y vuelve a pasar `test`.
+**Ensayar en tu ordenador, sin publicar** (Cloudflare + D1). `--local` usa una base de datos aparte, que solo está en tu
+ordenador. ([D1 en local](https://developers.cloudflare.com/d1/best-practices/local-development/)) Crea las tablas:
+
+```bash
+npx wrangler d1 execute licencias --local --file=./schema.sql
+```
+
+Añade una licencia de cada tipo:
+
+```bash
+npx wrangler d1 execute licencias --local --command "INSERT INTO licenses (license_key, product, purchase_id, status, valid_until) VALUES ('BUENA', 'informe-web', 'p1', 'active', NULL), ('ANULADA', 'informe-web', 'p2', 'revoked', NULL), ('CADUCADA', 'informe-web', 'p3', 'active', '2020-01-01T00:00:00Z'), ('OTRA', 'otro-producto', 'p4', 'active', NULL)"
+```
+
+Arranca la dirección y déjala abierta:
+
+```bash
+npx wrangler dev
+```
+
+En otra terminal, pregunta por cada una, cambiando `BUENA` por las demás:
+
+```bash
+curl -i -X POST http://localhost:8787/api/license/validate -H 'Content-Type: application/json' -d '{"contract":1,"license_key":"BUENA"}'
+```
+
+`BUENA` y `OTRA` deben dar `"valid":true`, cada una con su producto; `ANULADA` y `CADUCADA`, `"valid":false`.
+
+Para **simular la base de datos caída**, cambia de nombre la tabla y pregunta otra vez por `BUENA`. Debe salir un **503**, nunca
+`"valid":false`:
+
+```bash
+npx wrangler d1 execute licencias --local --command "ALTER TABLE licenses RENAME TO licenses_off"
+```
+
+Para dejarla como estaba:
+
+```bash
+npx wrangler d1 execute licencias --local --command "ALTER TABLE licenses_off RENAME TO licenses"
+```
+
+No lo hagas con `--remote`: dejarías sin servicio a tus compradores.
+
+**5. Antes de vender:**
+
+- Pon los enlaces reales, con sus claves y su dirección de avisos, y quita `sandbox`.
+- **Pon `SOLO_COMPRAS_DE_PRUEBA` en `"false"`** y vuelve a publicar la dirección. Si se queda en `"true"`, rechaza las compras reales.
+- Comprueba que la licencia llega también por email.
+- **Anula las licencias de prueba**: si no, abren la versión real.
+- Vuelve a pasar `test`.
 
 ## 10. Prompt para tu agente
 
@@ -633,17 +799,25 @@ Constrúyeme la dirección de validación de licencias de mi herramienta de pago
    preguntarme.
 3. Cumple las 5 obligaciones del contrato. Sobre todo: contesta "valid": false solo si has podido mirar en todos los sistemas y
    estás seguro; si algo falla, un error 503. Saca "product" del registro de ventas, nunca lo escribas fijo.
-4. En los avisos de pago: comprueba siempre la firma y que está pagado, crea una sola licencia por compra aunque el aviso se
-   repita, hazla al azar, y guarda con ella el producto vendido.
-5. Nunca me pidas claves, contraseñas, tokens ni licencias en este chat, ni las escribas en un archivo o en los registros. Van en
+4. En los avisos de pago: comprueba siempre la firma y que está pagado (en Stripe, payment_status igual a "paid"), crea una sola
+   licencia por compra aunque el aviso se repita, hazla al azar, y guarda con ella el producto vendido. Los avisos pueden llegar
+   desordenados: si la devolución o la disputa llega antes que la compra, la licencia tiene que nacer anulada. Si no has podido
+   guardar algo, contesta con un error para que la pasarela insista.
+5. Entrega la licencia en la página de «gracias» y también por email: quien cierre la ventana no puede quedarse sin ella. Dime qué
+   servicio de envío propones y si necesito un dominio propio. Esa página no debe guardarse en caché, y el identificador de compra
+   de su dirección no debe quedar en los registros.
+6. Separa las compras de prueba de las reales con un ajuste a la vista, ni secreto ni fijo en el código. Empieza en «solo compras de
+   prueba»; ante una compra real, contesta con un error, no con un 200. Recuérdame cambiarlo antes de vender.
+7. Nunca me pidas claves, contraseñas, tokens ni licencias en este chat, ni las escribas en un archivo o en los registros. Van en
    los secretos de mi plataforma: dime el nombre de cada una y cómo la guardo yo. No abras archivos con secretos.
-6. No publiques, despliegues ni subas nada, y no crees cuentas ni compres nada. No uses claves ni enlaces reales, ni cobres
+8. No publiques, despliegues ni subas nada, y no crees cuentas ni compres nada. No uses claves ni enlaces reales, ni cobres
    dinero de verdad: solo entornos y enlaces de prueba. Cuando algo necesite publicarse, dime el comando y lo decido yo.
-7. Prueba estos casos y enséñame el resultado de cada uno: licencia buena, inexistente, anulada, caducada y de otro producto;
-   base de datos caída; aviso de pago repetido, y aviso con firma falsa.
-8. Dime cómo comprobarlo yo con `npx ax-deploy test --with-license`, escribiendo la licencia en mi terminal.
-9. Al terminar, dime qué has hecho, qué falta y qué no has podido comprobar. Contéstame siempre en mi idioma, aunque este mensaje
-   esté en otro.
+9. Prueba estos casos y enséñame el resultado de cada uno: licencia buena, inexistente, anulada, caducada, con la fecha mal escrita
+   y de otro producto; base de datos caída y base de datos que no contesta; aviso de pago repetido, aviso con firma falsa,
+   devolución que llega antes que la compra, y compra real con el ajuste de prueba activado.
+10. Dime cómo comprobarlo yo con `npx ax-deploy test --with-license`, escribiendo la licencia en mi terminal.
+11. Al terminar, dime qué has hecho, qué falta y qué no has podido comprobar. Contéstame siempre en mi idioma, aunque este mensaje
+    esté en otro.
 ```
 
 Un agente también se equivoca. Antes de vender, repasa tú el apartado 9.
@@ -655,3 +829,17 @@ Pasa igual con Polar, y ninguna dirección de validación lo arregla.
 
 Lo que sí protege tu dirección son tus claves y tus ventas, que nunca salen de tu servidor. Si lo que vendes no puede quedar a la
 vista, como unos datos o un cálculo secreto, no lo metas en el paquete.
+
+## 12. Qué está probado
+
+A fecha de **2026-12-22**. Construimos una dirección con Cloudflare Workers + D1 y Stripe siguiendo esta guía, y corregimos la guía
+con lo que falló.
+
+| Cómo | Qué |
+|---|---|
+| **En vivo**, con Stripe en modo de prueba | Compra, aviso repetido, licencia de otro producto, devolución completa y disputa que llega a la vez que la compra |
+| **Solo en local** | Base de datos caída, licencia caducada, firma falsa, devolución parcial y ventas reales (simuladas, sin dinero) |
+| **Sin probar** | Pagos que tardan días, consultas previas del banco y entrega por email. Tampoco MercadoPago, Dodo, LicenseSeat, la opción B (Next.js) ni el apartado 4.4 (Polar) |
+
+El código de ejemplo del apartado 3, el ensayo del apartado 9 y los comandos de reactivar una licencia, tal como están aquí, se han
+ejecutado **solo en local**, no contra una cuenta de Cloudflare.

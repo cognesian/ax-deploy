@@ -6,9 +6,9 @@ A guide to charging for your paid tools with Stripe, MercadoPago or another serv
 
 > - Requires **AX-Deploy 0.4 or later**.
 > - These are **recipes and examples, not code we maintain**. Payment services change often: open the official links before you
->   build anything. All of them were read on **2026-12-17**.
-> - This was written by reading documentation. **Nothing has been tested with a real account** on Stripe, MercadoPago, Dodo or
->   LicenseSeat.
+>   build anything. They were read between **2026-12-17** and **2026-12-22**.
+> - The recipe for **Stripe with Cloudflare has been tested in test mode**, without real money. **MercadoPago, Dodo and LicenseSeat
+>   have not been tested**: they were written by reading their documentation. Details in [section 12](#12-what-has-been-tested).
 > - The [billing contract](contrato-cobro.md) (in Spanish) is what counts. If this guide says something else, the contract wins.
 
 1. [In two minutes](#1-in-two-minutes)
@@ -22,6 +22,7 @@ A guide to charging for your paid tools with Stripe, MercadoPago or another serv
 9. [Test it before publishing](#9-test-it-before-publishing)
 10. [Prompt for your agent](#10-prompt-for-your-agent)
 11. [The limit that does not change](#11-the-limit-that-does-not-change)
+12. [What has been tested](#12-what-has-been-tested)
 
 ## 1. In two minutes
 
@@ -93,7 +94,7 @@ Your address answers with **status 200** and JSON, whether the license is valid 
 { "contract": 1, "valid": true, "product": "informe-web" }
 ```
 
-**Not valid**: it does not exist, you revoked it or you refunded the money → the payment options are shown
+**Not valid**: it does not exist, you revoked it, you refunded the money or the payment is in dispute → the payment options are shown
 
 ```json
 { "contract": 1, "valid": false }
@@ -177,25 +178,31 @@ Warnings:
 - **Past the daily limit, it returns errors until the next day.** The paid plan starts at 5 USD a month.
   ([pricing](https://developers.cloudflare.com/workers/platform/pricing/))
 
-Steps, with `wrangler`, Cloudflare's terminal tool:
+Steps, with `wrangler`, Cloudflare's terminal tool. **The order matters:** Stripe will ask for your server's address, and you do not
+have it until you publish.
 
-1. `npm create cloudflare@latest -- my-billing` creates the project.
-2. `npx wrangler d1 create licenses` creates the database. Say yes when it offers to add it to the configuration,
+1. `npm create cloudflare@latest -- my-billing` creates the project. Enter its folder with `cd my-billing`.
+2. `npx wrangler login` opens the browser to sign in to your Cloudflare account. Without this, the next steps fail.
+   ([sign in](https://developers.cloudflare.com/workers/wrangler/commands/general/))
+3. `npx wrangler d1 create licenses` creates the database. Say yes when it offers to add it to the configuration,
    and enter `DB` as the binding name.
-3. Save the table below as `schema.sql` and create it with `npx wrangler d1 execute licenses --remote --file=./schema.sql`.
-4. Your payment service's keys, one by one, with `npx wrangler secret put NAME`. Never in a project file.
-   ([secrets](https://developers.cloudflare.com/workers/configuration/secrets/))
-5. `npx wrangler deploy` publishes the address.
+4. Save the tables below as `schema.sql` and create them with `npx wrangler d1 execute licenses --remote --file=./schema.sql`.
+5. `npx wrangler deploy` publishes the address and shows it to you. It cannot charge yet: the keys are missing.
+6. With that address, set up your payment service (section 4): the "thank you" page and the notification address.
+7. Save the payment service's keys, one by one, with `npx wrangler secret put NAME`. It asks for the value in the terminal. Never in a
+   project file. ([secrets](https://developers.cloudflare.com/workers/configuration/secrets/))
+8. Write in `wrangler.jsonc` which product each payment link sells (recipe 4.1, step 3) and run `npx wrangler deploy` again.
 
-For new projects, Cloudflare now recommends another tool, `cf`; its equivalents are in the
-[D1 guide](https://developers.cloudflare.com/d1/get-started/).
+`wrangler` may tell you that Cloudflare now recommends another tool, `cf`. It is not an error: you can keep using `wrangler`, which is
+what this recipe was tested with. ([both, in the D1 guide](https://developers.cloudflare.com/d1/get-started/))
 
 ### Example of the address
 
 > **Example, not maintained.** It shows the idea; review it before using it. It only answers the question "is it valid?": creating
 > and delivering licenses is section 4.
 
-The table, one row per license sold:
+The tables. The first has one row per license sold; the second remembers payments that were refunded or are in dispute (recipe 4.1,
+step 15):
 
 ```sql
 CREATE TABLE licenses (
@@ -204,7 +211,11 @@ CREATE TABLE licenses (
   purchase_id TEXT NOT NULL UNIQUE,           -- purchase id: one purchase, one license
   payment_id  TEXT,                           -- payment id, to find it if you refund the money
   status      TEXT NOT NULL DEFAULT 'active', -- 'active' or 'revoked'
-  valid_until TEXT                            -- empty = never expires; otherwise, 2027-12-16T00:00:00Z
+  valid_until TEXT                            -- NULL = never expires; otherwise, 2027-12-16T00:00:00Z
+);
+
+CREATE TABLE refunded_payments (
+  payment_id TEXT PRIMARY KEY                 -- payment refunded or in dispute
 );
 ```
 
@@ -215,28 +226,39 @@ The address, `src/index.ts`:
 interface Env { DB: D1Database }
 type Sale = { product: string; status: string; valid_until: string | null }
 
+const error = (name: string, status: number) => Response.json({ error: name }, { status })
+
 export default {
   async fetch(request, env) {
-    if (new URL(request.url).pathname !== '/api/license/validate') return Response.json({ error: 'not_found' }, { status: 404 })
-    if (request.method !== 'POST') return Response.json({ error: 'use_post' }, { status: 405 })
+    if (new URL(request.url).pathname !== '/api/license/validate') return error('not_found', 404)
+    if (request.method !== 'POST') return error('use_post', 405)
 
-    let key: unknown
+    let body: { contract?: unknown; license_key?: unknown } | null = null
     try {
-      key = (await request.json<{ license_key?: unknown }>()).license_key
+      body = await request.json()
     } catch {}
-    if (typeof key !== 'string' || key === '' || key.length > 512) return Response.json({ error: 'bad_request' }, { status: 400 })
+    const key = body?.license_key
+    // A malformed question, or one in another contract version, is an error: not a bad license.
+    if (body?.contract !== 1 || typeof key !== 'string' || key === '' || key.length > 512) return error('bad_request', 400)
 
+    let timer: ReturnType<typeof setTimeout> | undefined
     try {
-      const sale = await env.DB.prepare('SELECT product, status, valid_until FROM licenses WHERE license_key = ?')
-        .bind(key)
-        .first<Sale>()
-      const expired = sale?.valid_until ? Date.parse(sale.valid_until) <= Date.now() : false
+      // If the database does not answer within 5 seconds, we stop waiting.
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('timeout')), 5000)
+      })
+      const query = env.DB.prepare('SELECT product, status, valid_until FROM licenses WHERE license_key = ?').bind(key)
+      const sale = await Promise.race([query.first<Sale>(), timeout])
+      const expires = sale?.valid_until == null ? Infinity : Date.parse(sale.valid_until)
+      if (Number.isNaN(expires)) throw new Error('bad date')
       // Here we are sure: the database has answered.
-      if (!sale || sale.status !== 'active' || expired) return Response.json({ contract: 1, valid: false })
+      if (!sale || sale.status !== 'active' || expires <= Date.now()) return Response.json({ contract: 1, valid: false })
       return Response.json({ contract: 1, valid: true, product: sale.product, valid_until: sale.valid_until })
     } catch {
       // We could not check: an error, never "not valid".
-      return Response.json({ error: 'try_again' }, { status: 503 })
+      return error('try_again', 503)
+    } finally {
+      clearTimeout(timer)
     }
   },
 } satisfies ExportedHandler<Env>
@@ -269,7 +291,7 @@ Warnings:
 
 ## 4. Recipes
 
-All three follow the same path:
+Recipes 4.1 to 4.3 follow the same path:
 
 1. The buyer pays on the payment service's page.
 2. The service **notifies** your server (a *webhook*: an automatic call to another address of yours).
@@ -282,11 +304,19 @@ What applies to all of them:
 - **Licenses nobody can guess**, made at random by the computer (`crypto.randomUUID()` works). Never consecutive numbers or the
   email. Up to 512 characters, on a single line.
 - **One purchase, one license.** Notifications can arrive more than once. In the example table, `purchase_id UNIQUE` prevents it.
+- **Notifications can arrive out of order**: a refund or a dispute before the purchase. In that case, the license must be created
+  already revoked (recipe 4.1, step 15).
 - **Store it before showing it.** If the buyer uses it and it is not in your table yet, "not valid" is remembered for 10 minutes.
 - **Your server sets the price and the product**, never what arrives from the browser.
 - **Tell the buyer what to do with it**, next to the license: "Save it in the `AX_LICENSE_KEY` variable of the MCP server and
   restart it".
 - **Keys go in your platform's secrets.** Test keys and live keys are different.
+
+> **Email the license too.** If it only appears on the "thank you" page, anyone who closes the window before copying it depends on
+> having saved that link. You need an email sending service and, usually, a domain of your own. For example,
+> [Resend](https://resend.com/docs/dashboard/domains/introduction), which requires a verified domain of yours, or
+> [Cloudflare's email service](https://developers.cloudflare.com/email-service/), in *beta*, which only writes to any buyer on the paid
+> plan.
 
 ### 4.1 Stripe
 
@@ -295,41 +325,98 @@ What applies to all of them:
 1. In the Stripe dashboard, inside a **test environment** (*sandbox*), create the product and a **Payment Link**. No code needed.
    ([payment links](https://docs.stripe.com/payment-links))
 2. Create **one link per product**, with a fixed quantity of 1.
-3. Copy its identifier, which starts with `plink_`. It is **not** the `buy.stripe.com/…` address. Write down on your server which
-   product it belongs to: `plink_… → informe-web`.
+3. Copy its identifier, which starts with `plink_`. It is in the browser's address bar when you open the payment link in the dashboard.
+   It is **not** the `buy.stripe.com/…` address. Write down in your server's settings which product it belongs to. In Cloudflare, in
+   `wrangler.jsonc`, next to the setting from step 9:
+
+   ```jsonc
+   "vars": {
+     "TEST_PURCHASES_ONLY": "true", // "false" to sell for real
+     "PRODUCTS": { "plink_…": "informe-web" }
+   }
+   ```
+
 4. Under "After the payment", choose not to show the confirmation page and enter your delivery page:
    `https://pagos.example.com/gracias?session_id={CHECKOUT_SESSION_ID}`. Stripe fills in that last part.
    ([after the payment](https://docs.stripe.com/payment-links/post-payment))
 
 **Receive the "paid" notification**
 
-5. Register your server's notification address in Stripe, with `checkout.session.completed` and
-   `checkout.session.async_payment_succeeded`. The second one is for payments that take days, such as a direct debit.
-   ([fulfillment](https://docs.stripe.com/checkout/fulfillment))
-6. **Check the signature** (`Stripe-Signature`) with the official library and that address's `whsec_…` secret. It needs the message
+5. In the dashboard, under **Webhooks**, register your server's notification address and select these **four notifications**. It is
+   easier to find them with the search box than by opening the groups. ([fulfillment](https://docs.stripe.com/checkout/fulfillment) ·
+   [event types](https://docs.stripe.com/api/events/types))
+
+   | Notification | When it arrives |
+   |---|---|
+   | `checkout.session.completed` | The buyer has finished the purchase |
+   | `checkout.session.async_payment_succeeded` | A payment that takes days, such as a direct debit, has been collected |
+   | `charge.refunded` | You have refunded money, all or part of it |
+   | `charge.dispute.created` | The buyer has complained to their bank |
+
+6. Choose the **full (*snapshot*)** format, not the light one (*thin*), even though Stripe recommends *thin* for new projects: this
+   recipe reads the purchase from the notification itself. In the Spanish dashboard you choose it under «Estilo de la carga útil»,
+   where *snapshot* is called **«Resumen»** and *thin*, «Breve» («Ligero» in its documentation).
+   ([formats](https://docs.stripe.com/event-destinations))
+7. **Check the signature** (`Stripe-Signature`) with the official library and that address's `whsec_…` secret. It needs the message
    exactly as it arrived, untouched. Without a valid signature, reject it. ([webhooks](https://docs.stripe.com/webhooks))
-7. Continue only if `payment_status` is **not `unpaid`**.
+8. Continue only if `payment_status` **is `paid`**. `unpaid` means it has not been collected yet, and `no_payment_required`, that there
+   was nothing to charge: it should not appear in a one-time payment.
+9. **Separate test purchases from real ones** with a visible setting, such as `TEST_PURCHASES_ONLY`: neither a secret nor something
+   fixed in the code. If it is `"true"` and a real purchase arrives (`livemode: true`), answer with an error, not a 200: that way
+   Stripe keeps trying and the failure shows in its dashboard. **Careful:** if you sell with the setting at `"true"`, people who pay
+   get no license.
+10. **If you could not store the sale, answer with an error** (for example, 503). Stripe retries for up to 3 days; in test mode, 3 times
+    over a few hours.
 
 **Create, store and deliver**
 
-8. Look at the notification's `payment_link` field and find its product in your list. If it is not there, do not create a license:
-   it is some other sale of yours. ([purchase data](https://docs.stripe.com/api/checkout/sessions/object))
-9. Create the license and store it with the **product**, the purchase identifier (`cs_…`) and the payment identifier
-   (`payment_intent`), which you will need for refunds.
-10. Show it on your delivery page. First, ask Stripe about that `session_id` and check that it is paid: not everyone who reaches the
-    page has paid. If the notification has not arrived yet, the page can create the license with the same code.
-11. Email it too. Some people pay and close the window before seeing it.
+11. Look at the notification's `payment_link` field and find its product in your list. If it is not there, do not create a license:
+    it is some other sale of yours. ([purchase data](https://docs.stripe.com/api/checkout/sessions/object))
+12. Create the license and store it with the **product**, the purchase identifier (`cs_…`) and the payment identifier
+    (`payment_intent`), which you will need for refunds.
+13. Show it on your delivery page. First, ask Stripe about that `session_id` and check that it is paid: not everyone who reaches the
+    page has paid. If the notification has not arrived yet, the page can create the license with the same code. Protect that page as
+    section 8 explains.
+14. **Email it too** (warning at the start of this section).
 
-**Refunds**
+**Refunds and disputes**
 
-12. Add `charge.refunded` and `charge.dispute.created`, and mark that license as `revoked`. `charge.refunded` is also sent for
-    **partial** refunds: decide what to do with them. ([event types](https://docs.stripe.com/api/events/types))
+15. On `charge.refunded` or `charge.dispute.created`, mark that license as `revoked` **and write down the payment** in
+    `refunded_payments`. Stripe does not guarantee the order of notifications: when you create a license, check in the same operation
+    whether its payment is in that table and, if so, store it already as `revoked`. In our test, the dispute and the purchase arrived
+    within the same second.
+16. `charge.refunded` is also sent for **partial** refunds. If you only want to revoke on full ones, check that `refunded` is `true`.
+17. **A dispute revokes the license**, even if it is an early inquiry from the bank (its status starts with `warning_`). It is the
+    simplest option, but a legitimate buyer may lose the tool while it is being resolved.
+    ([disputes](https://docs.stripe.com/disputes/how-disputes-work))
 
-**Key:** use one with only the permissions it needs (`rk_…`), not the general one. Stripe now shows them to new users as "secret
-keys". ([keys](https://docs.stripe.com/keys/restricted-api-keys))
+**Reactivate a license after a dispute**
 
-**To sell for real**, repeat the product, the link, the `plink_…` list and the notification address in your live account. You can
-recognize a test link because it starts with `https://buy.stripe.com/test_`.
+> **Only once the dispute has been closed in your favor**: status `won` in Stripe, or `warning_closed` if it was an inquiry that never
+> became a dispute. Never while it is still open, or if you refunded the money.
+
+In the Cloudflare + D1 example, with the payment identifier (`pi_…`), which you can see in the Stripe dashboard:
+
+```bash
+npx wrangler d1 execute licenses --remote --command "UPDATE licenses SET status = 'active' WHERE payment_id = 'pi_…'"
+```
+
+Or with the purchase identifier (`cs_…`):
+
+```bash
+npx wrangler d1 execute licenses --remote --command "UPDATE licenses SET status = 'active' WHERE purchase_id = 'cs_…'"
+```
+
+The buyer may take up to 10 minutes to notice, or less if they restart the MCP server. If you later resend the dispute notification by
+hand, the license is revoked again.
+
+**Key:** use one with a single permission, **reading *Checkout Sessions***, not the general one. In the dashboard (names translated from
+Spanish; yours may differ): **+ Create a secret key** → **Create your own integration** → **Custom permissions** → *Checkout Sessions*:
+**Read**. Even though the button says "secret key", you have created the limited one if it starts with `rk_` (`rk_test_…` in test
+mode); the general one starts with `sk_`. ([keys](https://docs.stripe.com/keys/restricted-api-keys))
+
+**To sell for real**, repeat the product, the link, the `plink_…` list, the key and the notification address in your live account, and
+set `TEST_PURCHASES_ONLY` to `"false"`. You can recognize a test link because it starts with `https://buy.stripe.com/test_`.
 
 ### 4.2 MercadoPago (Orders)
 
@@ -446,6 +533,26 @@ It also limits you to 1,000 requests per hour per key and IP, and all of them wo
 With either of them, you depend on another company: if it closes or raises prices, people who already paid are affected. Having your
 own address in the middle lets you change service without touching the installed packages.
 
+### 4.4 If you have your own server with Polar
+
+**If you only use AX-Deploy with Polar, skip this.** It is for people who also have a server or scripts of their own that talk to Polar:
+a purchase page, a notification receiver or an automatic task.
+
+Polar changes version every quarter. ([versions](https://polar.sh/docs/api-reference/current/versioning))
+
+- **In your requests, pin the version** with the `Polar-Version` header, for example `Polar-Version: 2026-10`. Without it, Polar uses the
+  current one, which changes by itself. Its official library sets it for you, according to the version you import
+  (`@polar-sh/sdk/2026-10`).
+- **Notifications (*webhooks*) are separate.** Each notification address has its own `api_version`, chosen when you register it.
+  Changing the version of your requests does not change the one for notifications: update both.
+  ([webhooks](https://polar.sh/docs/integrate/webhooks/endpoints))
+- **Pinning it means you have to update it.** Each version lasts about 9 months. Then it is removed, and requests that ask for it get a
+  404 error. Its documentation does not say what happens to notifications in a removed version. Make a note to review it every quarter
+  ([changes](https://polar.sh/docs/changelog/api)) and try it first in its test environment.
+
+**AX-Deploy does not pin it, on purpose.** The packages your buyers already have do not update themselves: with a removed version, they
+would stop checking licenses. Your server is something you can update yourself.
+
 ## 5. Several payment options, one address
 
 You can offer up to 5 payment options, each with its own price and currency, but there is **only one `validateUrl`**. It must know the
@@ -551,6 +658,11 @@ is sent.
 - **Do not store licenses in logs.** A license is like a key. In Cloudflare, automatic logs do not include the content of the
   request, but everything you write with `console.log` is stored, and the IP can appear in the headers.
   ([logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/))
+- **Protect the "thank you" page.** Its address carries the purchase identifier (`?session_id=cs_…`), and anyone with it can see the
+  license. In Cloudflare, write `"observability": { "enabled": true, "redact_query_string": true }` in `wrangler.jsonc`: it hides
+  whatever follows `?` in the logs. And have the page answer with the headers `Cache-Control: no-store` and
+  `Referrer-Policy: no-referrer`, so that no copy is stored and its address does not leak to other sites.
+  ([setting](https://developers.cloudflare.com/workers/wrangler/configuration/))
 - **An IP can identify a person**: the GDPR gives it as an example in recital 30.
   ([GDPR, Spanish official gazette](https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807)) Do not store it if you do not need it, and
   delete logs soon.
@@ -584,6 +696,10 @@ terminal history (macOS and Linux):
 read -rs AX_LICENSE_KEY && export AX_LICENSE_KEY
 ```
 
+**The terminal will look frozen, but it is waiting:** paste the license, even though you see nothing, and press Enter. If you use
+oh-my-zsh and it asks whether you want to update when you open the terminal, answer it first: that question can swallow the first
+character, and a good license would come out as "not valid".
+
 ```bash
 npx ax-deploy test --with-license
 ```
@@ -595,7 +711,7 @@ npx ax-deploy test --with-license
 | What it says | What is happening | What to check |
 |---|---|---|
 | `licencia válida según https://…` (valid license) | All good | Nothing |
-| `la licencia de AX_LICENSE_KEY no vale para este producto` (the license is not valid for this product) | Your address answered, but with a "no", with another product or with a past date. If you publish like this, **you will ask all your buyers to pay again** | That the license is in your table and active, and that `product` is identical to `productId` |
+| `la licencia de AX_LICENSE_KEY no vale para este producto` (the license is not valid for this product) | Your address answered, but with a "no", with another product or with a past date. If you publish like this, **you will ask all your buyers to pay again** | The four causes: it **does not exist or was copied wrong** (paste it again and check whether the payment notification arrived); it is **revoked**, by a refund or a dispute; it has **expired**; or it is **for another product** (`product` must be identical to `productId`) |
 | `no se pudo comprobar la licencia en https://…` (the license could not be checked) | It does not answer, or not as the contract requires. Your buyers would see an error, not a request to pay | The address is spelled right, no redirect, status 200, under 10 seconds, and `"contract": 1`, `valid` and `product` |
 | `--with-license necesita una licencia de prueba` (it needs a test license) | You have not saved the license | Repeat the first command, in the same terminal |
 | `error con el input de ejemplo: …` (error with the example input) | The license is valid; it is your tool that fails | The message that follows, and the example input in `ax.tools.ts` |
@@ -604,13 +720,63 @@ npx ax-deploy test --with-license
 **4. Also test what `test` does not see:**
 
 - Buy two products of yours, if you have them: the license of one must not unlock the other.
-- Repeat a payment notification from the service's dashboard: no second license should appear.
+- Repeat a payment notification from the service's dashboard: no second license should appear. In Stripe: **Webhooks** → your
+  address → **Event deliveries** → open the notification → **Resend** (in the Spanish dashboard, «Vuelve a enviarlo»).
 - Refund a test purchase: your address must answer `valid: false`. A program that is already open can take up to 1 hour to notice.
-- Simulate that your database is not responding: you should get a 503, not `valid: false`.
+- Test a dispute in Stripe with the card `4000 0000 0000 0259`: the payment succeeds and the dispute is created right away. The license
+  must end up revoked. For a dispute that arrives shortly after, Stripe offers `4061 2199 4639 3810`, and for an early inquiry from the
+  bank, `4000 0000 0000 1976`; we have not tested these two. ([cards](https://docs.stripe.com/testing#disputes))
+- On your computer, test a revoked license, an expired one and the database down, as explained just below.
 - Compare the prices in `ax.config.json` with the ones you charge. AX-Deploy cannot check it.
 
-**5. Before selling:** put in the live links, remove `sandbox`, **revoke the test licenses** (otherwise they unlock the real version) and
-run `test` again.
+**Rehearse on your computer, without publishing** (Cloudflare + D1). `--local` uses a separate database that only exists on your
+computer. ([local D1](https://developers.cloudflare.com/d1/best-practices/local-development/)) Create the tables:
+
+```bash
+npx wrangler d1 execute licenses --local --file=./schema.sql
+```
+
+Add one license of each kind:
+
+```bash
+npx wrangler d1 execute licenses --local --command "INSERT INTO licenses (license_key, product, purchase_id, status, valid_until) VALUES ('GOOD', 'informe-web', 'p1', 'active', NULL), ('REVOKED', 'informe-web', 'p2', 'revoked', NULL), ('EXPIRED', 'informe-web', 'p3', 'active', '2020-01-01T00:00:00Z'), ('OTHER', 'other-product', 'p4', 'active', NULL)"
+```
+
+Start the address and leave it open:
+
+```bash
+npx wrangler dev
+```
+
+In another terminal, ask about each one, replacing `GOOD` with the others:
+
+```bash
+curl -i -X POST http://localhost:8787/api/license/validate -H 'Content-Type: application/json' -d '{"contract":1,"license_key":"GOOD"}'
+```
+
+`GOOD` and `OTHER` must give `"valid":true`, each with its product; `REVOKED` and `EXPIRED`, `"valid":false`.
+
+To **simulate the database being down**, rename the table and ask about `GOOD` again. You should get a **503**, never `"valid":false`:
+
+```bash
+npx wrangler d1 execute licenses --local --command "ALTER TABLE licenses RENAME TO licenses_off"
+```
+
+To put it back:
+
+```bash
+npx wrangler d1 execute licenses --local --command "ALTER TABLE licenses_off RENAME TO licenses"
+```
+
+Do not do this with `--remote`: your buyers would lose the service.
+
+**5. Before selling:**
+
+- Put in the live links, with their keys and their notification address, and remove `sandbox`.
+- **Set `TEST_PURCHASES_ONLY` to `"false"`** and publish the address again. If it stays at `"true"`, it rejects real purchases.
+- Check that the license also arrives by email.
+- **Revoke the test licenses**: otherwise they unlock the real version.
+- Run `test` again.
 
 ## 10. Prompt for your agent
 
@@ -631,17 +797,25 @@ Build the license validation address for my paid tool, made with AX-Deploy ("Bri
    the buyer receives their license and what I have to do. Wait for my OK. Do not change the rest of my code without asking me.
 3. Meet the 5 obligations of the contract. Above all: answer "valid": false only if you were able to check every system and you are
    sure; if anything fails, a 503 error. Take "product" from the sales records, never hard-code it.
-4. In payment notifications: always check the signature and that it is paid, create a single license per purchase even if the
-   notification is repeated, make it random, and store the product sold with it.
-5. Never ask me for keys, passwords, tokens or licenses in this chat, and never write them in a file or in the logs. They go in my
+4. In payment notifications: always check the signature and that it is paid (in Stripe, payment_status equal to "paid"), create a
+   single license per purchase even if the notification is repeated, make it random, and store the product sold with it.
+   Notifications can arrive out of order: if the refund or the dispute arrives before the purchase, the license must be created
+   already revoked. If you could not store something, answer with an error so that the payment service tries again.
+5. Deliver the license on the "thank you" page and also by email: someone who closes the window must not lose it. Tell me which email
+   sending service you suggest and whether I need my own domain. That page must not be cached, and the purchase identifier in its
+   address must not end up in the logs.
+6. Separate test purchases from real ones with a visible setting, neither secret nor fixed in the code. Start with "test purchases
+   only"; if a real purchase arrives, answer with an error, not a 200. Remind me to change it before selling.
+7. Never ask me for keys, passwords, tokens or licenses in this chat, and never write them in a file or in the logs. They go in my
    platform's secrets: tell me the name of each one and how I save it myself. Do not open files with secrets.
-6. Do not publish, deploy or push anything, and do not create accounts or buy anything. Do not use live keys or links, or charge
+8. Do not publish, deploy or push anything, and do not create accounts or buy anything. Do not use live keys or links, or charge
    real money: only test environments and links. When something needs to be published, tell me the command and I will decide.
-7. Test these cases and show me the result of each one: a good license, one that does not exist, revoked, expired and for another
-   product; database down; repeated payment notification, and notification with a fake signature.
-8. Tell me how to check it myself with `npx ax-deploy test --with-license`, typing the license in my own terminal.
-9. When you finish, tell me what you did, what is missing and what you could not check. Always answer me in my language, even if this
-   message is in another one.
+9. Test these cases and show me the result of each one: a good license, one that does not exist, revoked, expired, with a malformed
+   date and for another product; database down and database that does not answer; repeated payment notification, notification with a
+   fake signature, refund that arrives before the purchase, and real purchase with the test setting on.
+10. Tell me how to check it myself with `npx ax-deploy test --with-license`, typing the license in my own terminal.
+11. When you finish, tell me what you did, what is missing and what you could not check. Always answer me in my language, even if this
+    message is in another one.
 ```
 
 Agents make mistakes too. Before selling, go through section 9 yourself.
@@ -653,3 +827,17 @@ happens with Polar, and no validation address fixes it.
 
 What your address does protect is your keys and your sales, which never leave your server. If what you sell cannot be exposed, such as
 some data or a secret calculation, do not put it in the package.
+
+## 12. What has been tested
+
+As of **2026-12-22**. We built an address with Cloudflare Workers + D1 and Stripe by following this guide, and corrected the guide with
+what went wrong.
+
+| How | What |
+|---|---|
+| **Live**, with Stripe in test mode | Purchase, repeated notification, license for another product, full refund, and a dispute that arrives at the same time as the purchase |
+| **Locally only** | Database down, expired license, fake signature, partial refund and real sales (simulated, no money) |
+| **Not tested** | Payments that take days, early inquiries from the bank and delivery by email. Nor MercadoPago, Dodo, LicenseSeat, option B (Next.js) or section 4.4 (Polar) |
+
+The example code in section 3, the rehearsal in section 9 and the commands for reactivating a license, as they appear here, were run
+**locally only**, not against a Cloudflare account.
