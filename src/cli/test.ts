@@ -140,9 +140,9 @@ function checkPaidWithLicense(t: ToolInfo, res: CallResult, version: string, bil
       ...base,
       status: 'fail',
       detail:
-        `la licencia de ${LICENSE_ENV_VAR} no vale para este producto según ${billing.validateUrl}. Si es buena, revisa ` +
-        `que no haya caducado y que la dirección conteste "product": "${billing.productId}", exactamente igual que tu ` +
-        'productId',
+        `la licencia de ${LICENSE_ENV_VAR} no vale para este producto según ${billing.validateUrl}. Posibles causas: no ` +
+        'existe o está mal copiada; está anulada (devuelta o en disputa); ha caducado; o es de otro producto. Tu ' +
+        `dirección tiene que contestar "product": "${billing.productId}", exactamente igual que tu productId`,
     }
   }
   if (sc.status === 'ERROR' && sc.message === unavailableMessage('custom')) {

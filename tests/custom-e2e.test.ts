@@ -209,6 +209,16 @@ describe('ax-deploy test con cobro propio', () => {
     expect(formatTestReport(r)).not.toContain(KEY)
   }, 60_000)
 
+  it('--with-license: ante un «no vale» dice las cuatro causas posibles', async () => {
+    server.replyWith(answer({ contract: 1, valid: false }))
+    const r = await testServer({ cwd: dir, withLicense: true })
+    expect(paid(r).detail).toBe(
+      `la licencia de AX_LICENSE_KEY no vale para este producto según ${VALIDATE_URL}. Posibles causas: no existe o está ` +
+        'mal copiada; está anulada (devuelta o en disputa); ha caducado; o es de otro producto. Tu dirección tiene que ' +
+        'contestar "product": "informe-web", exactamente igual que tu productId',
+    )
+  }, 60_000)
+
   it('--with-license sin licencia en el entorno lo dice', async () => {
     vi.stubEnv('AX_LICENSE_KEY', '')
     await expect(testServer({ cwd: dir, withLicense: true })).rejects.toThrow(/AX_LICENSE_KEY/)
