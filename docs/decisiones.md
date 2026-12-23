@@ -1400,8 +1400,8 @@ faltar un dato en la pregunta. Significa «no entiendo la pregunta», no «la li
 
 ### Paso 4.6d · Preparar la 0.4.0
 
-- 2026-12-23 · **Versión 0.4.0** en `package.json`, `package-lock.json` y los dos README. Sin publicar todavía: la publican los
-  comandos que ejecuta Armando.
+- 2026-12-23 · **Versión 0.4.0** en `package.json`, `package-lock.json` y los dos README. La publica Armando desde
+  su Terminal (abajo).
 - 2026-12-23 · **Las notas de cada versión van en `CHANGELOG.md`,** en inglés como el README principal, y la release de GitHub lleva
   el mismo texto · plan aprobado por Armando. Empieza en la 0.4.0. No va en el paquete de npm.
 - 2026-12-23 · **Los README dicen qué está probado del cobro propio:** solo la receta de Stripe con Cloudflare, en modo de prueba.
@@ -1410,3 +1410,8 @@ faltar un dato en la pregunta. Significa «no entiendo la pregunta», no «la li
 - 2026-12-23 · **`rgpd-asset-check` sigue funcionando con Polar** (SPEC §15, paso 4.6). En una copia temporal, con el paquete 0.4.0
   hecho con `npm pack`: sus tipos, sus 43 tests, `build` y `test` en verde. Contra el sandbox de Polar, una licencia inventada no
   desbloquea `full_report`. **Sin probar:** una licencia buena con la 0.4.0.
+- 2026-12-23 · **Publicada la 0.4.0** (Armando, desde su Terminal): `ax-deploy@0.4.0` en npm, como `latest` (15:55 UTC), etiqueta
+  `v0.4.0` y release https://github.com/cognesian/ax-deploy/releases/tag/v0.4.0. Comprobado: npm, la etiqueta y la release llevan al
+  commit `c45bbc7`, y el paquete generado de nuevo desde ese commit tiene la misma huella que el de npm.
+- 2026-12-23 · **Pendiente: una licencia buena de Polar con la 0.4.0** · decisión de Armando: se prueba al reconstruir
+  `rgpd-asset-check` con esta versión, que es el que cobra con Polar.
