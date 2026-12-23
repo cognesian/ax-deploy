@@ -15,7 +15,8 @@
 Open source CLI that turns your tools into an MCP server that agents (Claude Code, Codex, Cursor…) find, use and
 pay for.
 
-> Version 0.3.0 (December 2026). The specification (in Spanish) is in [docs/SPEC.md](docs/SPEC.md).
+> Version 0.4.0 (December 2026). What is new: [CHANGELOG.md](CHANGELOG.md). The specification (in Spanish) is in
+> [docs/SPEC.md](docs/SPEC.md).
 
 Requires Node 22.12 or later.
 
@@ -42,7 +43,7 @@ the list so you can choose.
 
 | Command | What it does |
 |---|---|
-| `init` | Wizard that asks for the name, the description, whether there will be paid tools and, if so, the Polar product data. Which tool is free and which is paid is set afterwards in `ax.tools.ts`. |
+| `init` | Wizard that asks for the name, the description, whether there will be paid tools and, if so, whether you charge with Polar or with your own billing, and its public data. Which tool is free and which is paid is set afterwards in `ax.tools.ts`. |
 | `build` | Produces the complete package: MCP server ready for `npx`, `server.json` (official registry), `llms.txt`, `llms-full.txt`, `SKILL.md`, `README.md` and the submission kit (Glama, HOL Plugins, GitHub MCP Registry and mcp.so). |
 | `test` | Starts the server and tests the free tools, the paid tools and the receipt. |
 | `doctor` | Checks which accounts the builder has and what is still missing to publish, without touching any secret. |
@@ -73,7 +74,7 @@ the list so you can choose.
 
 - TypeScript only.
 - Local mode only (`npx`, MCP over stdio).
-- Polar only for payments; from 0.4, also your own billing (see [Paid tools](#paid-tools)).
+- Payments: Polar or your own billing, one-time payment only (see [Paid tools](#paid-tools)).
 - The license is checked on the buyer's computer: anyone who edits the installed code can bypass the check.
 
 ## Use it with your AI agent
@@ -148,8 +149,8 @@ into each tool's description in the MCP server (`tools/list`), one per line unde
 
 ## Paid tools
 
-In `ax.config.json`, `billing` holds the public Polar data and the **price** (the same price your product has in
-Polar; in v1, one-time payment only):
+With Polar, `billing` in `ax.config.json` holds its public data and the **price** (the same price your product has in
+Polar; one-time payment only):
 
 ```json
 "billing": {
@@ -161,13 +162,15 @@ Polar; in v1, one-time payment only):
 ```
 
 AX-Deploy automatically adds to the description of each paid tool (and to SKILL.md, llms.txt, llms-full.txt, README and
-the `PAYMENT_REQUIRED` response) the price, the fact that payment goes through Polar, and that **calling it without a
-license is free and safe**: it only returns `PAYMENT_REQUIRED` with the checkout link, and the tool never charges
-anything by itself. This way the agent does not need to ask the user for permission just to see the price.
+the `PAYMENT_REQUIRED` response) the price, how to pay (through Polar or, with your own billing, your payment options) and
+that **calling it without a license is free and safe**: it only returns `PAYMENT_REQUIRED` with where to buy, and the tool
+never charges anything by itself. This way the agent does not need to ask the user for permission just to see the price.
 
-**Would you rather charge with Stripe, MercadoPago or another service?** From version 0.4 you can: you provide your payment
-links and an address of yours that checks licenses. The guide [Bring your own billing](docs/own-billing.md) explains how, with
-recipes and a prompt for your agent. If you have no specific reason, Polar is the simplest option.
+**Would you rather charge with Stripe, MercadoPago or another service?** You can bring your own billing: you provide your
+payment links and an address of yours that checks licenses. You build and run that address; AX-Deploy hosts nothing. The guide
+[Bring your own billing](docs/own-billing.md) explains how, with recipes and a prompt for your agent. Only the Stripe with
+Cloudflare recipe has been tested, in test mode and without real money; MercadoPago and the others have not
+([what has been tested](docs/own-billing.md#12-what-has-been-tested)). If you have no specific reason, Polar is the simplest option.
 
 Optionally, each tool can declare MCP annotations (`annotations: { readOnlyHint: true }` if it only reads,
 `openWorldHint` if it talks to the Internet…). They are hints for the client; AX-Deploy does not guess them.

@@ -1397,3 +1397,16 @@ faltar un dato en la pregunta. Significa «no entiendo la pregunta», no «la li
     https://polar.sh/docs/integrate/webhooks/endpoints. No dice qué pasa con los avisos de una versión retirada.
 - 2026-12-22 · **Comprobado en local** con wrangler: el código de ejemplo, las tablas, el ensayo del §9.4 y los comandos de
   reactivar. `redact_query_string` sin `"enabled": true` hace fallar a `wrangler`: la guía pone los dos.
+
+### Paso 4.6d · Preparar la 0.4.0
+
+- 2026-12-23 · **Versión 0.4.0** en `package.json`, `package-lock.json` y los dos README. Sin publicar todavía: la publican los
+  comandos que ejecuta Armando.
+- 2026-12-23 · **Las notas de cada versión van en `CHANGELOG.md`,** en inglés como el README principal, y la release de GitHub lleva
+  el mismo texto · plan aprobado por Armando. Empieza en la 0.4.0. No va en el paquete de npm.
+- 2026-12-23 · **Los README dicen qué está probado del cobro propio:** solo la receta de Stripe con Cloudflare, en modo de prueba.
+  `SKILL.md`, `llms.txt` y `llms-full.txt` no cambian: ya nombran el cobro que se use y no prometen nada de más.
+- 2026-12-23 · **`AGENTS.md` al día** · decisión de Armando: la v0.4 está hecha y el portero no se programa dentro de AX-Deploy.
+- 2026-12-23 · **`rgpd-asset-check` sigue funcionando con Polar** (SPEC §15, paso 4.6). En una copia temporal, con el paquete 0.4.0
+  hecho con `npm pack`: sus tipos, sus 43 tests, `build` y `test` en verde. Contra el sandbox de Polar, una licencia inventada no
+  desbloquea `full_report`. **Sin probar:** una licencia buena con la 0.4.0.

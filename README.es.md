@@ -15,7 +15,8 @@
 CLI open source que convierte tus herramientas en un servidor MCP que los agentes (Claude Code, Codex, Cursor…)
 encuentran, usan y pagan.
 
-> Versión 0.3.0 (diciembre de 2026). La especificación está en [docs/SPEC.md](docs/SPEC.md).
+> Versión 0.4.0 (diciembre de 2026). Novedades (en inglés): [CHANGELOG.md](CHANGELOG.md). La especificación está en
+> [docs/SPEC.md](docs/SPEC.md).
 
 Necesita Node 22.12 o posterior.
 
@@ -42,7 +43,7 @@ te enseña la lista para que elijas.
 
 | Comando | Qué hace |
 |---|---|
-| `init` | Asistente que pregunta el nombre, la descripción, si habrá herramientas de pago y, en ese caso, los datos del producto de Polar. Qué herramienta es gratis y cuál de pago se marca después en `ax.tools.ts`. |
+| `init` | Asistente que pregunta el nombre, la descripción, si habrá herramientas de pago y, en ese caso, si cobras con Polar o con tu propio cobro, y sus datos públicos. Qué herramienta es gratis y cuál de pago se marca después en `ax.tools.ts`. |
 | `build` | Fabrica el paquete completo: servidor MCP listo para `npx`, `server.json` (registro oficial), `llms.txt`, `llms-full.txt`, `SKILL.md`, `README.md` y el kit de altas (Glama, HOL Plugins, GitHub MCP Registry y mcp.so). |
 | `test` | Arranca el servidor y prueba las herramientas gratis, las de pago y el recibo. |
 | `doctor` | Revisa qué cuentas tiene el constructor y qué le falta para publicar, sin tocar ningún secreto. |
@@ -73,7 +74,7 @@ te enseña la lista para que elijas.
 
 - Solo TypeScript.
 - Solo modo local (`npx`, MCP por stdio).
-- Solo Polar para cobrar; desde la 0.4, también tu propio cobro (ver [Herramientas de pago](#herramientas-de-pago)).
+- Para cobrar: Polar o tu propio cobro, solo pago único (ver [Herramientas de pago](#herramientas-de-pago)).
 - La licencia se comprueba en el ordenador del comprador: quien edite el código instalado puede saltarse la
   comprobación.
 
@@ -151,8 +152,8 @@ descripción.
 
 ## Herramientas de pago
 
-En `ax.config.json`, `billing` lleva los datos públicos de Polar y el **precio** (el mismo que tiene tu producto en
-Polar; en la v1, solo pago único):
+Con Polar, `billing` lleva en `ax.config.json` sus datos públicos y el **precio** (el mismo que tiene tu producto en
+Polar; solo pago único):
 
 ```json
 "billing": {
@@ -164,13 +165,15 @@ Polar; en la v1, solo pago único):
 ```
 
 AX-Deploy añade solo, a la descripción de cada herramienta de pago (y a SKILL.md, llms.txt, llms-full.txt, README y
-la respuesta `PAYMENT_REQUIRED`), el precio, que se cobra con Polar y que **llamarla sin licencia es gratis y seguro**: solo
-devuelve `PAYMENT_REQUIRED` con el enlace de compra, y la herramienta nunca cobra por sí misma. Así el agente no
-tiene que pedir permiso al usuario solo para ver el precio.
+la respuesta `PAYMENT_REQUIRED`), el precio, cómo se paga (con Polar o, con tu propio cobro, tus formas de pago) y que
+**llamarla sin licencia es gratis y seguro**: solo devuelve `PAYMENT_REQUIRED` con dónde comprar, y la herramienta nunca
+cobra por sí misma. Así el agente no tiene que pedir permiso al usuario solo para ver el precio.
 
-**¿Prefieres cobrar con Stripe, MercadoPago u otro servicio?** Desde la versión 0.4 puedes: das tus enlaces de pago y una
-dirección tuya que compruebe las licencias. Cómo hacerlo, con recetas y un prompt para tu agente, en la guía
-[Trae tu propio cobro](docs/cobro-propio.md). Si no tienes un motivo concreto, Polar es lo más sencillo.
+**¿Prefieres cobrar con Stripe, MercadoPago u otro servicio?** Puedes traer tu propio cobro: das tus enlaces de pago y
+una dirección tuya que compruebe las licencias. Esa dirección la montas y la mantienes tú; AX-Deploy no aloja nada. Cómo
+hacerlo, con recetas y un prompt para tu agente, en la guía [Trae tu propio cobro](docs/cobro-propio.md). Solo está probada la
+receta de Stripe con Cloudflare, en modo de prueba y sin dinero real; MercadoPago y las demás, no
+([qué está probado](docs/cobro-propio.md#12-qué-está-probado)). Si no tienes un motivo concreto, Polar es lo más sencillo.
 
 Opcionalmente, cada herramienta puede declarar las anotaciones MCP (`annotations: { readOnlyHint: true }` si solo
 consulta, `openWorldHint` si habla con Internet…). Son pistas para el cliente; AX-Deploy no las adivina.

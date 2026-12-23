@@ -2,17 +2,32 @@
 
 Proyecto open source de Cognesian (Armando). La fuente de verdad es `docs/SPEC.md`: léela entera antes de tocar nada.
 
-## Qué construimos
+## Qué está hecho
 
-La v1 del §2 de `docs/SPEC.md` (columna izquierda) y la v0.3 del §12 (columna «Entra en la v0.3»), con el plan de
-pasos del §13. Lo demás (columna derecha del §2, «Fuera de la v0.3», la v0.4 y lo descartado) no se programa, ni como
-esqueleto.
+La v1 (§2 de `docs/SPEC.md`), la v0.3 (§12) y la **v0.4, «Trae tu propio cobro»** (§14). Sus planes de pasos (§9, §13 y §15)
+ya están programados: no los empieces otra vez. Qué cambia en cada versión, desde la 0.4.0: `CHANGELOG.md`.
+
+De la v0.4:
+
+- **Dos formas de cobrar:** Polar (`src/billing/polar.ts`) y el **adaptador genérico** (`src/billing/custom.ts`), que pregunta a
+  una dirección de validación del constructor. Lo que se pregunta y se contesta lo fija `docs/contrato-cobro.md`.
+- **La guía para constructores:** `docs/cobro-propio.md` y `docs/own-billing.md`, con el mismo contenido. Si cambias una, cambia
+  la otra. Su §12 dice qué está probado: no prometas más que eso en ningún texto.
+
+## Qué no se programa
+
+- **El portero** (el programa que cobra, crea las licencias y contesta si valen) **no va dentro de AX-Deploy**, ni para Stripe ni
+  para MercadoPago ni para otra pasarela. Lo monta y lo mantiene cada constructor en su cuenta; la guía da el ejemplo de
+  Cloudflare Workers + D1. `docs/portero.md` es la investigación previa, no un plan.
+- Tampoco lo que la SPEC deja fuera: la columna derecha del §2, «Fuera de la v0.3» y lo descartado (§12) y «Fuera de la v0.4»
+  (§14), ni como esqueleto.
+- Lo que venga después necesita antes su alcance en la SPEC, decidido por Armando.
 
 ## Reglas
 
 1. **Verifica antes de programar.** Antes de usar una librería, API o formato externo, lee su documentación oficial
    actual y anota fecha y URL en `docs/decisiones.md`. Si la especificación no coincide con la realidad, para y avisa.
-2. **Paso a paso.** Sigue el §9 (v1) y el §13 (v0.3). Al terminar cada paso: `npm run typecheck`, `npm test`,
+2. **Paso a paso.** Sigue el plan de pasos que Armando apruebe en la SPEC. Al terminar cada paso: `npm run typecheck`, `npm test`,
    resumen corto, y espera el visto bueno de Armando antes del siguiente.
 3. **Cero secretos.** Ninguna clave en el código, en archivos generados, en tests ni en logs. Nunca leas archivos de
    secretos; usa variables de entorno y los `login` de cada herramienta.
@@ -30,4 +45,5 @@ Licencia Apache-2.0.
 ## Comandos
 
 - Tipos: `npm run typecheck`
-- Tests: `npm test`
+- Tests: `npm test`. Uno falla si los README no dicen la versión de `package.json`: al subirla, cambia también
+  `README.md`, `README.es.md` y `CHANGELOG.md`.
