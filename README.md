@@ -15,7 +15,7 @@
 Open source CLI that turns your tools into an MCP server that agents (Claude Code, Codex, Cursor…) find, use and
 pay for.
 
-> Version 0.4.0 (December 2026). What is new: [CHANGELOG.md](CHANGELOG.md). The specification (in Spanish) is in
+> Version 0.4.1 (January 2027). What is new: [CHANGELOG.md](CHANGELOG.md). The specification (in Spanish) is in
 > [docs/SPEC.md](docs/SPEC.md).
 
 Requires Node 22.12 or later.
@@ -179,6 +179,8 @@ Optionally, each tool can declare MCP annotations (`annotations: { readOnlyHint:
 
 `publish` only publishes to npm and the Official MCP Registry with `--confirm` or if you answer "yes" in the
 terminal, and never if any check fails. You need `npm login` and `mcp-publisher login github` first.
+If your `mcpName` belongs to a GitHub organization, that interactive login does not work and you need a token instead:
+`ax-deploy doctor` and `ax-deploy publish` tell you how.
 
 ### Glama
 

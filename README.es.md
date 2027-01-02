@@ -15,7 +15,7 @@
 CLI open source que convierte tus herramientas en un servidor MCP que los agentes (Claude Code, Codex, Cursor…)
 encuentran, usan y pagan.
 
-> Versión 0.4.0 (diciembre de 2026). Novedades (en inglés): [CHANGELOG.md](CHANGELOG.md). La especificación está en
+> Versión 0.4.1 (enero de 2027). Novedades (en inglés): [CHANGELOG.md](CHANGELOG.md). La especificación está en
 > [docs/SPEC.md](docs/SPEC.md).
 
 Necesita Node 22.12 o posterior.
@@ -182,6 +182,8 @@ consulta, `openWorldHint` si habla con Internet…). Son pistas para el cliente;
 
 `publish` solo publica en npm y en el Official MCP Registry con `--confirm` o si respondes «sí» en la terminal, y
 nunca si alguna comprobación falla. Antes necesitas `npm login` y `mcp-publisher login github`.
+Si tu `mcpName` es de una organización de GitHub, ese inicio de sesión interactivo no sirve y necesitas un token:
+`ax-deploy doctor` y `ax-deploy publish` te dicen cómo.
 
 ### Glama
 

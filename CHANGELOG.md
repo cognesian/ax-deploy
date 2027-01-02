@@ -2,6 +2,22 @@
 
 What changes in each version of AX-Deploy, for people who build tools with it.
 
+## 0.4.1 · Clearer publishing
+
+For people who publish with AX-Deploy. **Packages you have already published do not need to be rebuilt**: `build`
+generates the same files, except for the AX-Deploy version number in `THIRD_PARTY_NOTICES.txt`.
+
+npm can take several minutes to show a new version, and the Official MCP Registry may reject it until then. AX-Deploy does not
+wait for you, but now it explains what happened and how to finish:
+
+- **`publish`**: if the package reaches npm but the registry fails, it says so, lists the steps to finish and exits with code 1.
+  Before, it said that nothing had been published and exited with code 0.
+- **`publish` again with a version that is already on npm**: it tells you when to finish the registry and when to raise the version.
+- **Signing in to the registry**: the instructions depend on whether your GitHub account is personal or an organization. The command
+  for organizations works on macOS and Linux, not on Windows.
+- **`doctor`**: it warns you if your version is on npm but missing from the registry.
+- **Without a connection**, `publish` shows the network error instead of an unrelated npm message.
+
 ## 0.4.0 · Bring your own billing
 
 **Packages you have already published do not change by themselves.** To get these improvements, update AX-Deploy
