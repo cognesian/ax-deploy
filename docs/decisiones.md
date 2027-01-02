@@ -1415,6 +1415,23 @@ faltar un dato en la pregunta. Significa «no entiendo la pregunta», no «la li
   commit `c45bbc7`, y el paquete generado de nuevo desde ese commit tiene la misma huella que el de npm.
 - 2026-12-23 · **Pendiente: una licencia buena de Polar con la 0.4.0** · decisión de Armando: se prueba al reconstruir
   `rgpd-asset-check` con esta versión, que es el que cobra con Polar.
+- 2027-01-02 · **`publish` explica cómo terminar si el paquete queda en npm y el registro falla** · decisión de Armando: se corrigen
+  los avisos y el código de salida (1); no se espera de forma automática.
+  - **Por qué pasa:** npm analiza lo publicado antes de mostrarlo, unos 5 minutos y a veces 15 o más (página del 2026-07-28), y
+    `mcp-publisher publish` reintenta 4 minutos como máximo ·
+    https://blog.github.com/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/ ·
+    https://github.com/modelcontextprotocol/registry/blob/v1.8.41/cmd/publisher/commands/publish.go
+  - **Orden oficial para terminar:** `wait-for-npm`, iniciar sesión y publicar ·
+    https://github.com/modelcontextprotocol/registry/blob/main/docs/reference/cli/commands.md. `wait-for-npm` existe desde la 1.8.29
+    (2026-12-13); en el código de la 1.8.28 no está.
+  - **Organizaciones:** la clave se pasa en `MCP_GITHUB_TOKEN`, que ya consta en esa documentación. `doctor` deja de proponer
+    `--token`: dejaría la clave en el historial de la terminal. **Límite conocido:** la línea para pegar la clave (`read -rs`) vale en
+    macOS y Linux, no en Windows.
+  - **`doctor` pregunta al registro por la versión exacta** cuando ya está en npm: `GET /v0.1/servers/{serverName}/versions/{version}`,
+    404 si no está. Con `include_deleted=true`, para contar también las borradas. Leído y probado el 2027-01-02 ·
+    https://registry.modelcontextprotocol.io/openapi.yaml
+  - **npm 12** devuelve una lista en `npm view --json` solo si la versión existe; si no, sigue dando E404. Respuestas reales de npm 11 y
+    12 en `tests/fixtures/npm-responses.2027-01-02.json` · https://github.com/npm/cli/blob/latest/CHANGELOG.md
 
 ## Radar
 

@@ -9,7 +9,7 @@ import { build } from './build.js'
 import { doctor, formatDoctorReport } from './doctor.js'
 import { runInitWizard } from './init.js'
 import { helpLogo } from './logo.js'
-import { publish } from './publish.js'
+import { formatPublishResult, publish } from './publish.js'
 import { formatTestReport, testServer } from './test.js'
 
 const own = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }
@@ -150,15 +150,9 @@ program
           }
         : {}),
     })
-    if (r.published) {
-      console.log(r.steps.map((s) => `${s.status === 'ok' ? '✔' : '✖'} ${s.name}: ${s.detail}`).join('\n'))
-    } else {
-      if (!interactive || opts.dryRun || !r.ready || opts.confirm) console.log(r.summary)
-      const failedPublish = r.steps.some((s) => s.name.endsWith('publish') && s.status === 'fail')
-      if (failedPublish) console.log(r.steps.filter((s) => s.name.endsWith('publish')).map((s) => `✖ ${s.name}: ${s.detail}`).join('\n'))
-      console.log(r.ready && !failedPublish ? 'Ensayo terminado: no se ha publicado nada.' : 'No se ha publicado nada.')
-      if (!r.ready) process.exitCode = 1
-    }
+    const { text, exitCode } = formatPublishResult(r, !interactive || Boolean(opts.dryRun) || Boolean(opts.confirm))
+    console.log(text)
+    if (exitCode !== 0) process.exitCode = exitCode
   })
 
 program.parseAsync(process.argv).catch((e: unknown) => {

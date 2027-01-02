@@ -297,6 +297,62 @@ describe('doctor', () => {
     expect(checkOf(r, 'allmcps', 'alta')?.detail).toMatch(/ax-deploy allmcps.*no lo guarda/)
   })
 
+  describe('versión que ya está en npm', () => {
+    const LATEST = 'https://registry.modelcontextprotocol.io/v0.1/servers/io.github.ana%2Fmi-servidor/versions/latest'
+    const EXACT = 'https://registry.modelcontextprotocol.io/v0.1/servers/io.github.ana%2Fmi-servidor/versions/0.2.0?include_deleted=true'
+    const inNpm = (owner = 'ana') => ({
+      'https://registry.npmjs.org/mi-servidor': ok({ 'dist-tags': { latest: '0.2.0' }, versions: { '0.1.0': {}, '0.2.0': {} }, maintainers: [{ name: owner }] }),
+    })
+    const latest = (version: string) => ok({ server: { name: 'io.github.ana/mi-servidor', version } })
+    const down: PublicResponse = { status: 0, body: undefined }
+    const run = async (over: Record<string, PublicResponse>, commands: Parameters<typeof fakeRunner>[0] = {}) => {
+      const r = await doctor({ cwd: await project(), runner: fakeRunner(commands).runner, fetch: fakeFetch(over).fetch, now: NOW })
+      return { npm: checkOf(r, 'npm', 'versión')!, registry: checkOf(r, 'mcp-registry', 'estado en el registro')! }
+    }
+
+    it.each([
+      ['el registro tiene otra anterior', { [LATEST]: latest('0.1.0'), [EXACT]: notFound }],
+      ['el servidor aún no está en el registro', { [LATEST]: notFound, [EXACT]: notFound }],
+    ])('falta en el registro (%s): no subir la versión, terminar el registro', async (_, over) => {
+      const r = await run({ ...inNpm(), ...over })
+      expect(r.npm.status).toBe('warn')
+      expect(r.npm.detail).toMatch(/0\.2\.0 ya está en npm, pero falta en el registro MCP: no subas la versión.*"ax-deploy publish"/)
+      expect(r.registry.status).toBe('warn')
+      expect(r.registry.detail).toMatch(/^falta la 0\.2\.0.*ya está en npm: no subas la versión/)
+      expect(r.npm.detail + r.registry.detail).not.toContain('sube "version"')
+    })
+
+    it.each([
+      ['es la última', { [LATEST]: latest('0.2.0') }],
+      ['hay otra más nueva', { [LATEST]: latest('0.3.0'), [EXACT]: latest('0.2.0') }],
+    ])('está en los dos (%s): subir la versión para publicar otra', async (_, over) => {
+      const r = await run({ ...inNpm(), ...over })
+      expect(r.npm.detail).toMatch(/0\.2\.0 ya está publicada: sube "version"/)
+      expect(r.registry.detail).toMatch(/0\.2\.0 ya está publicada: sube "version"/)
+    })
+
+    it.each([
+      ['no contesta nada', { [LATEST]: down }],
+      ['no contesta por esa versión', { [LATEST]: latest('0.1.0'), [EXACT]: down }],
+      ['no contesta por esa versión y el servidor no aparece', { [LATEST]: notFound, [EXACT]: down }],
+    ])('no se pudo consultar el registro (%s): lo dice, sin adivinar', async (_, over) => {
+      const r = await run({ ...inNpm(), ...over })
+      expect(r.npm.detail).toMatch(/ya está en npm\. No se pudo consultar si también está en el registro MCP: sin respuesta/)
+      expect(r.registry).toMatchObject({ status: 'warn', detail: expect.stringMatching(/no se pudo consultar.*sin respuesta/) })
+      expect(r.npm.detail + r.registry.detail).not.toMatch(/sube "version"|falta/)
+    })
+
+    it('sin sesión de npm no se sabe de quién es el paquete: el consejo es condicional', async () => {
+      const r = await run({ ...inNpm('pepe'), [LATEST]: notFound, [EXACT]: notFound }, { 'npm whoami': { code: 1, stdout: '' } })
+      for (const c of [r.npm, r.registry]) expect(c.detail).toContain('si el paquete es tuyo, no subas la versión, termina el registro')
+    })
+
+    it('si el paquete de npm es de otra persona, no dice que termine el registro', async () => {
+      const r = await run({ ...inNpm('pepe'), [LATEST]: notFound })
+      expect(r.npm.detail + r.registry.detail).not.toContain('termina el registro')
+    })
+  })
+
   it('compara versiones', () => {
     expect(compareVersions('1.8.21', '1.8.25')).toBeLessThan(0)
     expect(compareVersions('v1.10.0', '1.9.9')).toBeGreaterThan(0)

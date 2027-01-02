@@ -2,12 +2,14 @@
 // nada fuera de este ordenador y muestra el resumen. Solo publica (npm y después el Official MCP Registry) con
 // --confirm o con un «sí» explícito en la terminal, y nunca si alguna comprobación ha fallado.
 // Los inicios de sesión son los de cada herramienta (`npm login`, `mcp-publisher login github`): aquí no se lee,
-// pide ni guarda ningún token.
+// pide ni guarda ningún token. Para explicar cómo iniciar sesión en el registro, pregunta a GitHub, sin
+// credenciales, si la cuenta es personal o de una organización.
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { loadConfig } from '../core/config.js'
+import { defaultFetch, finishSteps, githubAccountType, loginLines, namespaceOwner, publisherInfo, type PublicFetch } from './mcp-registry.js'
 import { testServer, type TestReport } from './test.js'
 
 /** Resultado de ejecutar un programa externo. */
@@ -61,11 +63,17 @@ export interface PublishOptions {
   test?: typeof testServer
   /** Para tests: carpeta donde mcp-publisher guarda su sesión. */
   publisherTokenFile?: string
+  /** Para tests: consulta pública a GitHub. */
+  fetch?: PublicFetch
 }
 
 export interface PublishReport {
   /** true si se ha publicado de verdad. */
   published: boolean
+  /** true si esta vez se publicó en npm pero el registro MCP falló. */
+  registryPending: boolean
+  /** Pasos para terminar en el registro MCP, si la versión ya está en npm. */
+  finish?: string
   /** true si todo está listo para publicar. */
   ready: boolean
   steps: PublishStep[]
@@ -96,6 +104,60 @@ function parsePackJson(stdout: string): { id?: string; files?: { path: string }[
 const firstLine = (s: string) =>
   s.split('\n').map((l) => l.replace(/^npm (error|warn) /, '').trim()).find((l) => l.length > 0) ?? ''
 
+/** Error de red de npm, si lo hay: npm lo marca con «network». */
+const networkError = (r: RunResult) => /^npm error network (.+)$/m.exec(r.stderr)?.[1]
+
+/** Motivo de un fallo de npm. Con --json está en `error.summary`; los avisos («npm warn») no son el motivo. */
+function npmFailure(r: RunResult): string {
+  try {
+    const v = JSON.parse(r.stdout) as { error?: { summary?: unknown } } | null
+    if (typeof v?.error?.summary === 'string' && v.error.summary.trim()) return firstLine(v.error.summary)
+  } catch {
+    // sin JSON: se mira stderr
+  }
+  return firstLine(r.stderr.split('\n').filter((l) => !l.startsWith('npm warn ')).join('\n'))
+}
+
+const MARK = { ok: '✔', warn: '⚠', fail: '✖' } as const
+const stepLines = (steps: PublishStep[]) => steps.map((s) => `${MARK[s.status]} ${s.name}: ${s.detail}`).join('\n')
+
+// npm tarda unos minutos en mostrar lo publicado: no se sabe si es la causa del fallo, así que no se afirma.
+const MAYBE_SENT =
+  'No sabemos si es la causa, pero si ya enviaste esta versión hace unos minutos, puede estar en npm aunque aún no se vea. En ese caso no subas la versión: espera unos minutos y repite "ax-deploy publish".'
+
+/**
+ * Lo que `ax-deploy publish` escribe al terminar y su código de salida. `showSummary`: false si la persona ya vio el
+ * resumen en la pregunta.
+ */
+export function formatPublishResult(r: PublishReport, showSummary: boolean): { text: string; exitCode: number } {
+  if (r.published) return { text: stepLines(r.steps), exitCode: 0 }
+  if (r.registryPending) {
+    const text = [
+      stepLines(r.steps),
+      '',
+      'Publicado en npm; falta el registro. No subas la versión: esta ya está en npm.',
+      'Para terminar:',
+      r.finish,
+    ].join('\n')
+    return { text, exitCode: 1 }
+  }
+  const lines: string[] = []
+  if (showSummary || !r.ready) lines.push(r.summary)
+  const failedPublish = r.steps.filter((s) => s.name === 'npm publish' && s.status === 'fail')
+  if (failedPublish.length > 0) lines.push(stepLines(failedPublish), MAYBE_SENT)
+  if (r.finish) lines.push('', 'Si la publicación anterior se quedó a medias, termínala así, sin subir la versión:', r.finish, '')
+  lines.push(
+    r.ready
+      ? 'Ensayo terminado: no se ha publicado nada.'
+      : failedPublish.length > 0
+        ? 'La publicación no se ha completado.'
+        : r.finish
+          ? 'Esta vez no se ha publicado nada nuevo.'
+          : 'No se ha publicado nada.',
+  )
+  return { text: lines.join('\n'), exitCode: r.ready ? 0 : 1 }
+}
+
 /** `ax-deploy publish`. Devuelve el informe; no lanza por comprobaciones fallidas (salen en `steps`). */
 export async function publish(opts: PublishOptions): Promise<PublishReport> {
   const cwd = resolve(opts.cwd)
@@ -115,16 +177,29 @@ export async function publish(opts: PublishOptions): Promise<PublishReport> {
   // 2. npm: sesión iniciada, versión libre y contenido del paquete (ensayo de npm, no publica nada).
   const who = await run('npm', ['whoami'], { cwd: outDir })
   if (who.code === 0) add('sesión de npm', 'ok', `como ${who.stdout.trim()}`)
+  else if (networkError(who)) add('sesión de npm', 'fail', `no se pudo comprobar: ${networkError(who)}`)
   else add('sesión de npm', 'fail', 'no has iniciado sesión: ejecuta "npm login"')
 
   const spec = `${config.name}@${config.version}`
+  const owner = namespaceOwner(config.mcpName)
+  const accountType = () => githubAccountType(owner, opts.fetch ?? defaultFetch)
+  const pendingSteps = async () => {
+    const [account, publisher] = await Promise.all([accountType(), publisherInfo(run, outDir)])
+    return finishSteps({ outDir, owner, account, publisher })
+  }
+  let finish: string | undefined
   const view = await run('npm', ['view', spec, 'version', '--json'], { cwd: outDir })
   if (view.code === 0 && view.stdout.trim()) {
-    add('versión en npm', 'fail', `${spec} ya existe en npm: sube "version" en ax.config.json`)
+    add(
+      'versión en npm',
+      'fail',
+      `${spec} ya existe en npm. Si la publicación anterior se quedó a medias (en npm sí, en el registro MCP no), no subas la versión: termina el registro con los pasos del final. Si es un cambio nuevo, sube "version" en ax.config.json`,
+    )
+    finish = await pendingSteps()
   } else if (/E404/.test(view.stdout + view.stderr)) {
     add('versión en npm', 'ok', `${spec} está libre`)
   } else {
-    add('versión en npm', 'fail', `no se pudo consultar npm: ${firstLine(view.stderr) || 'sin respuesta'}`)
+    add('versión en npm', 'fail', `no se pudo consultar npm: ${npmFailure(view) || 'sin respuesta'}`)
   }
 
   const pack = await run('npm', ['publish', '--dry-run', '--json', '--access', 'public'], { cwd: outDir })
@@ -133,7 +208,7 @@ export async function publish(opts: PublishOptions): Promise<PublishReport> {
     const kb = packed.size ? ` · ${Math.round(packed.size / 1024)} kB comprimido` : ''
     add('paquete npm (ensayo)', 'ok', `${packed.files.length} archivos: ${packed.files.map((f) => f.path).join(', ')}${kb}`)
   } else {
-    add('paquete npm (ensayo)', 'fail', `npm publish --dry-run falló: ${firstLine(pack.stderr) || 'salida no reconocida'}`)
+    add('paquete npm (ensayo)', 'fail', `npm publish --dry-run falló: ${npmFailure(pack) || 'salida no reconocida'}`)
   }
 
   // 3. Official MCP Registry: mcp-publisher instalado, server.json válido y sesión iniciada.
@@ -145,21 +220,26 @@ export async function publish(opts: PublishOptions): Promise<PublishReport> {
     if (val.code === 0) add('server.json (mcp-publisher validate)', 'ok', 'válido')
     else add('server.json (mcp-publisher validate)', 'fail', firstLine(val.stdout + '\n' + val.stderr) || 'no válido')
     if (existsSync(tokenFile)) add('sesión del registro MCP', 'ok', 'mcp-publisher tiene sesión iniciada')
-    else add('sesión del registro MCP', 'fail', 'no has iniciado sesión: ejecuta "mcp-publisher login github"')
+    else if (finish) add('sesión del registro MCP', 'fail', 'no has iniciado sesión: mira los pasos del final')
+    else add('sesión del registro MCP', 'fail', `no has iniciado sesión. ${loginLines(owner, await accountType(), 'de publicar').join('\n')}`)
   }
 
   const commands = [`(en ${outDir}) npm publish --access public`, `(en ${outDir}) ${MCP_PUBLISHER} publish server.json`]
   const ready = steps.every((s) => s.status !== 'fail')
-  const mark = { ok: '✔', warn: '⚠', fail: '✖' } as const
   const summary = [
     `Paquete: ${spec} · registro MCP: ${config.mcpName}`,
     `Herramientas: ${report.tools.map((t) => `${t.tool} (${t.tier})`).join(', ')}`,
-    ...steps.map((s) => `${mark[s.status]} ${s.name}: ${s.detail}`),
-    ready ? 'Para publicar se ejecutaría, en este orden:' : 'No se puede publicar todavía. Se ejecutaría, en este orden:',
-    ...commands.map((c) => `  ${c}`),
+    stepLines(steps),
+    // Con la versión ya en npm, volver a enseñar `npm publish` confundiría: los pasos que valen van al final.
+    ...(finish
+      ? ['No se puede volver a publicar esta versión.']
+      : [
+          ready ? 'Para publicar se ejecutaría, en este orden:' : 'No se puede publicar todavía. Se ejecutaría, en este orden:',
+          ...commands.map((c) => `  ${c}`),
+        ]),
   ].join('\n')
 
-  const result: PublishReport = { published: false, ready, steps, summary, commands, outDir }
+  const result: PublishReport = { published: false, registryPending: false, ...(finish ? { finish } : {}), ready, steps, summary, commands, outDir }
   if (opts.dryRun || !ready) return result
 
   let go = Boolean(opts.confirm)
@@ -175,8 +255,8 @@ export async function publish(opts: PublishOptions): Promise<PublishReport> {
   add('npm publish', 'ok', `${spec} publicado en npm`)
   const mcpPub = await run(MCP_PUBLISHER, ['publish', 'server.json'], { cwd: outDir, interactive: true })
   if (mcpPub.code !== 0) {
-    add('mcp-publisher publish', 'fail', 'falló; el paquete ya está en npm. Corrige y ejecuta "mcp-publisher publish" en la carpeta de salida.')
-    return { ...result, steps }
+    add('mcp-publisher publish', 'fail', 'falló (revisa el mensaje de mcp-publisher arriba)')
+    return { ...result, registryPending: true, finish: await pendingSteps(), steps }
   }
   add('mcp-publisher publish', 'ok', `${config.mcpName} publicado en el Official MCP Registry`)
   return { ...result, published: true, steps }

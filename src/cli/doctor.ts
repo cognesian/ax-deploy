@@ -18,6 +18,10 @@ import { GITHUB_MCP_DISCUSSION, MCP_SO_SUBMIT, holReadmeCheck, repoScopeCheck, s
 import { GLAMA_JSON_FILE, GLAMA_SCHEMA, glamaJsonProblem } from '../generate/glama.js'
 import { repoKitChecks } from '../generate/repo-kit.js'
 import { ALLMCPS_DESC } from './allmcps.js'
+import {
+  compareVersions, defaultFetch, GITHUB_API, GITHUB_HEADERS, githubAccountType, isObj, namespaceOwner, orgLoginNote, personalLoginNote,
+  publisherInfo, unreachable, type Lookup, type PublicFetch,
+} from './mcp-registry.js'
 import { defaultRunner, PUBLISHER_TOKEN_FILE, type Runner } from './publish.js'
 
 export type CheckStatus = 'ok' | 'warn' | 'fail' | 'manual'
@@ -43,17 +47,6 @@ export interface DoctorReport {
   covered: { names: string[]; published: boolean }
 }
 
-/** Respuesta mínima de una consulta pública. `status` 0 = sin respuesta (red, tiempo agotado). */
-export interface PublicResponse {
-  status: number
-  body: unknown
-  /** true si GitHub dice que se ha agotado el límite de consultas sin autenticación. */
-  rateLimited?: boolean
-}
-
-/** Consulta pública GET, sin credenciales. Se puede sustituir en los tests. */
-export type PublicFetch = (url: string, headers: Record<string, string>) => Promise<PublicResponse>
-
 export interface DoctorOptions {
   cwd: string
   runner?: Runner
@@ -69,50 +62,12 @@ export const MIN_MCP_PUBLISHER = '1.7.6'
 /** El registro MCP caduca la sesión de mcp-publisher a los 5 minutos (docs/decisiones.md, paso 0.7). */
 const PUBLISHER_SESSION_MS = 5 * 60 * 1000
 
-const GITHUB_API = 'https://api.github.com'
 const NPM_REGISTRY = 'https://registry.npmjs.org'
 const MCP_REGISTRY = 'https://registry.modelcontextprotocol.io/v0.1'
-const GITHUB_HEADERS = {
-  Accept: 'application/vnd.github+json',
-  'X-GitHub-Api-Version': '2026-03-10',
-  // GitHub exige un User-Agent; uno genérico, sin datos del constructor.
-  'User-Agent': 'ax-deploy-doctor',
-}
-
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-
-export const defaultFetch: PublicFetch = async (url, headers) => {
-  try {
-    const res = await fetch(url, { headers, signal: AbortSignal.timeout(10_000), redirect: 'follow' })
-    let body: unknown
-    try {
-      body = await res.json()
-    } catch {
-      body = undefined
-    }
-    const rateLimited = (res.status === 403 || res.status === 429) && res.headers.get('x-ratelimit-remaining') === '0'
-    return { status: res.status, body, rateLimited }
-  } catch {
-    return { status: 0, body: undefined }
-  }
-}
-
-/** Compara versiones x.y.z (ignora sufijos). Negativo si a < b. */
-export function compareVersions(a: string, b: string): number {
-  const pa = a.replace(/^v/, '').split(/[.-]/).slice(0, 3).map((n) => Number.parseInt(n, 10) || 0)
-  const pb = b.replace(/^v/, '').split(/[.-]/).slice(0, 3).map((n) => Number.parseInt(n, 10) || 0)
-  for (let i = 0; i < 3; i++) {
-    const d = (pa[i] ?? 0) - (pb[i] ?? 0)
-    if (d !== 0) return d
-  }
-  return 0
-}
-
-export { findGitRoot }
+export { compareVersions, findGitRoot }
+export type { PublicFetch, PublicResponse } from './mcp-registry.js'
 
 // ---------- Datos que se recogen una sola vez ----------
-
-type Lookup<T> = { kind: 'found'; value: T } | { kind: 'not_found' } | { kind: 'error'; reason: string }
 
 interface RepoInfo {
   public: boolean
@@ -144,15 +99,10 @@ interface Facts {
   publisher: { installed: boolean; version?: string; latest: Lookup<string> }
   publisherSession: { exists: boolean; ageMs?: number }
   registry: Lookup<string>
+  /** Solo si la versión de ax.config.json ya está en npm y el paquete no es de otra persona: si está en el registro MCP. */
+  registryVersion?: Lookup<true>
   gh: { installed: boolean; user?: string }
 }
-
-const unreachable = (r: PublicResponse) =>
-  r.rateLimited
-    ? 'GitHub ha agotado el límite de consultas sin sesión (60 por hora): vuelve a probar en un rato'
-    : r.status === 0
-      ? 'sin respuesta (¿sin conexión?)'
-      : `respuesta inesperada (HTTP ${r.status})`
 
 function parseRepo(url: string | undefined): Facts['repo'] {
   if (!url) return undefined
@@ -167,7 +117,7 @@ async function gatherFacts(opts: DoctorOptions): Promise<Facts> {
   const now = (opts.now ?? new Date()).getTime()
   const config = await loadConfig(cwd)
   const repo = parseRepo(config.repository)
-  const nsOwner = config.mcpName.slice('io.github.'.length).split('/')[0] ?? ''
+  const nsOwner = namespaceOwner(config.mcpName)
   const { gitRoot, licenseFile, readmeFile } = repoFiles(cwd)
   const subdir = projectSubdir(cwd)
   // glama.json no es un secreto: se lee para comprobar que tiene "maintainers".
@@ -199,10 +149,7 @@ async function gatherFacts(opts: DoctorOptions): Promise<Facts> {
     if (gr?.kind === 'found' && repo && repo.owner.toLowerCase() === nsOwner.toLowerCase() && gr.value.ownerType) {
       return { kind: 'found', value: gr.value.ownerType }
     }
-    const r = await get(`${GITHUB_API}/users/${encodeURIComponent(nsOwner)}`, GITHUB_HEADERS)
-    if (r.status === 404) return { kind: 'not_found' }
-    if (r.status !== 200 || !isObj(r.body) || typeof r.body.type !== 'string') return { kind: 'error', reason: unreachable(r) }
-    return { kind: 'found', value: r.body.type }
+    return githubAccountType(nsOwner, get)
   })
 
   const npmUserP = run('npm', ['whoami'], { cwd }).then((r) => {
@@ -222,11 +169,7 @@ async function gatherFacts(opts: DoctorOptions): Promise<Facts> {
     return { kind: 'found', value: { versions, maintainers, ...(typeof tags.latest === 'string' ? { latest: tags.latest } : {}) } }
   })
 
-  const publisherP = run('mcp-publisher', ['--version'], { cwd }).then((r) => {
-    if (r.code === 127) return { installed: false as const }
-    const v = /(\d+\.\d+\.\d+)/.exec(r.stdout + '\n' + r.stderr)?.[1]
-    return { installed: true as const, ...(v ? { version: v } : {}) }
-  })
+  const publisherP = publisherInfo(run, cwd)
   const publisherLatestP: Promise<Lookup<string>> = get(
     `${GITHUB_API}/repos/modelcontextprotocol/registry/releases/latest`,
     GITHUB_HEADERS,
@@ -246,6 +189,20 @@ async function gatherFacts(opts: DoctorOptions): Promise<Facts> {
     return { kind: 'found', value: server.version }
   })
 
+  // «latest» no basta: puede haber otra versión más nueva. Las borradas cuentan: su número ya está usado.
+  const registryVersionP: Promise<Lookup<true> | undefined> = Promise.all([npmPackageP, registryP, npmUserP]).then(async ([pkg, latest, user]) => {
+    if (pkg.kind !== 'found' || !pkg.value.versions.includes(config.version)) return undefined
+    if (user && !pkg.value.maintainers.includes(user)) return undefined
+    if (latest.kind === 'error') return latest
+    if (latest.kind === 'found' && latest.value === config.version) return { kind: 'found', value: true }
+    const r = await get(
+      `${MCP_REGISTRY}/servers/${encodeURIComponent(config.mcpName)}/versions/${encodeURIComponent(config.version)}?include_deleted=true`,
+      { Accept: 'application/json' },
+    )
+    if (r.status === 404) return { kind: 'not_found' }
+    return r.status === 200 ? { kind: 'found', value: true } : { kind: 'error', reason: unreachable(r) }
+  })
+
   // `gh auth status` no muestra el token salvo con --show-token (https://cli.github.com/manual/gh_auth_status).
   // Solo se toma el nombre de la cuenta; la salida no se imprime.
   const ghP = run('gh', ['auth', 'status', '--hostname', 'github.com', '--active'], { cwd }).then((r) => {
@@ -263,8 +220,8 @@ async function gatherFacts(opts: DoctorOptions): Promise<Facts> {
     // no existe
   }
 
-  const [githubRepo, nsType, npmUser, npmPackage, publisher, publisherLatest, registry, gh] = await Promise.all([
-    githubRepoP, nsTypeP, npmUserP, npmPackageP, publisherP, publisherLatestP, registryP, ghP,
+  const [githubRepo, nsType, npmUser, npmPackage, publisher, publisherLatest, registry, registryVersion, gh] = await Promise.all([
+    githubRepoP, nsTypeP, npmUserP, npmPackageP, publisherP, publisherLatestP, registryP, registryVersionP, ghP,
   ])
   return {
     config,
@@ -283,6 +240,7 @@ async function gatherFacts(opts: DoctorOptions): Promise<Facts> {
     publisher: { ...publisher, latest: publisherLatest },
     publisherSession,
     registry,
+    ...(registryVersion ? { registryVersion } : {}),
     gh,
   }
 }
@@ -360,6 +318,11 @@ function registryPublishedCheck(f: Facts): DoctorCheck {
 
 // ---------- Destinos ----------
 
+/** Para una versión que está en npm y falta en el registro: `publish` ya explica cómo terminar. */
+const finishRegistry = (f: Facts) =>
+  // Sin sesión de npm no se sabe de quién es el paquete.
+  `${f.npmUser ? '' : 'si el paquete es tuyo, '}no subas la versión, termina el registro. "ax-deploy publish" te muestra los pasos`
+
 function npmDestination(f: Facts): DoctorCheck[] {
   const c: DoctorCheck[] = []
   const spec = `${f.config.name}@${f.config.version}`
@@ -378,10 +341,15 @@ function npmDestination(f: Facts): DoctorCheck[] {
     } else {
       c.push(check('nombre en npm', 'warn', `${f.config.name} ya existe${latest}: inicia sesión para comprobar que es tuyo`))
     }
-    if (p.value.versions.includes(f.config.version)) {
-      c.push(check('versión', 'warn', `${spec} ya está publicada: sube "version" en ax.config.json para publicar otra`))
-    } else {
+    const inRegistry = f.registryVersion
+    if (!p.value.versions.includes(f.config.version)) {
       c.push(check('versión', 'ok', `${spec} está libre`))
+    } else if (inRegistry?.kind === 'not_found') {
+      c.push(check('versión', 'warn', `${spec} ya está en npm, pero falta en el registro MCP: ${finishRegistry(f)}`))
+    } else if (inRegistry?.kind === 'error') {
+      c.push(check('versión', 'warn', `${spec} ya está en npm. No se pudo consultar si también está en el registro MCP: ${inRegistry.reason}. Compruébalo antes de subir la versión`))
+    } else {
+      c.push(check('versión', 'warn', `${spec} ya está publicada: sube "version" en ax.config.json para publicar otra`))
     }
   }
   c.push(
@@ -418,11 +386,11 @@ function officialRegistryDestination(f: Facts): DoctorCheck[] {
       check(
         nsName,
         'manual',
-        `"${ns.owner}" es una organización: el registro exige que seas Owner (ser miembro no basta) y "mcp-publisher login github" interactivo no sirve. Usa un token clásico con solo "read:org" en MCP_GITHUB_TOKEN (o --token), justo antes de publicar`,
+        orgLoginNote(ns.owner),
       ),
     )
   } else {
-    c.push(check(nsName, 'ok', `cuenta personal: inicia sesión con "mcp-publisher login github" como ${ns.owner}`))
+    c.push(check(nsName, 'ok', `cuenta personal: ${personalLoginNote(ns.owner)}`))
   }
   if (f.repo && f.repo.owner.toLowerCase() !== ns.owner.toLowerCase()) {
     c.push(check('mcpName y repositorio', 'warn', `mcpName usa "${ns.owner}" y el repositorio es de "${f.repo.owner}": el registro lo admite, pero confunde. Mejor que coincidan`))
@@ -441,7 +409,15 @@ function officialRegistryDestination(f: Facts): DoctorCheck[] {
     )
   }
 
-  if (f.registry.kind === 'found') {
+  if (f.registryVersion?.kind === 'not_found') {
+    const latest = f.registry.kind === 'found' ? ` (allí la última es la ${f.registry.value})` : ''
+    c.push(check('estado en el registro', 'warn', `falta la ${f.config.version}${latest}, que ya está en npm: ${finishRegistry(f)}`))
+  } else if (f.registryVersion?.kind === 'error' && f.registry.kind !== 'error') {
+    const latest = f.registry.kind === 'found' ? `publicada la ${f.registry.value}; ` : ''
+    c.push(check('estado en el registro', 'warn', `${latest}no se pudo consultar si está la ${f.config.version}: ${f.registryVersion.reason}`))
+  } else if (f.registryVersion?.kind === 'found') {
+    c.push(check('estado en el registro', 'warn', `${f.config.mcpName}@${f.config.version} ya está publicada: sube "version" para publicar otra`))
+  } else if (f.registry.kind === 'found') {
     const same = f.registry.value === f.config.version
     c.push(
       check(

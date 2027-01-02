@@ -129,6 +129,7 @@ function fakeRunner(over: Record<string, Partial<RunResult>> = {}) {
     'npm view ax-demo-server@1.2.3 version --json': { code: 1, stdout: E404, stderr: 'npm error code E404' },
     'npm publish --dry-run --json --access public': { code: 0, stdout: packJson, stderr: '' },
     'mcp-publisher --help': { code: 0, stdout: 'usage', stderr: '' },
+    'mcp-publisher --version': { code: 0, stdout: '', stderr: 'mcp-publisher 1.8.41' },
     'mcp-publisher validate server.json': { code: 0, stdout: 'ok', stderr: '' },
     'npm publish --access public': { code: 0, stdout: '', stderr: '' },
     'mcp-publisher publish server.json': { code: 0, stdout: '', stderr: '' },
@@ -142,6 +143,9 @@ function fakeRunner(over: Record<string, Partial<RunResult>> = {}) {
   }
   return { runner, calls }
 }
+
+/** GitHub falso: la cuenta es personal. */
+const personalAccount = async () => ({ status: 200, body: { type: 'User' } })
 
 /** Comandos que publican de verdad (no deben aparecer en un ensayo). */
 const REAL = ['npm publish --access public', 'mcp-publisher publish server.json']
@@ -187,7 +191,7 @@ describe('publish', () => {
     ]
     for (const [over, msg] of cases) {
       const { runner, calls } = fakeRunner(over)
-      const r = await publish({ cwd: FIXTURE, runner, test: okTest, publisherTokenFile: tokenFile, confirm: true })
+      const r = await publish({ cwd: FIXTURE, runner, test: okTest, publisherTokenFile: tokenFile, confirm: true, fetch: personalAccount })
       expect(r.ready).toBe(false)
       expect(r.published).toBe(false)
       expect(r.summary).toMatch(msg)
@@ -195,7 +199,7 @@ describe('publish', () => {
     }
     // Sin sesión en mcp-publisher.
     const { runner, calls } = fakeRunner()
-    const r = await publish({ cwd: FIXTURE, runner, test: okTest, publisherTokenFile: '/no/existe', confirm: true })
+    const r = await publish({ cwd: FIXTURE, runner, test: okTest, publisherTokenFile: '/no/existe', confirm: true, fetch: personalAccount })
     expect(r.summary).toMatch(/mcp-publisher login github/)
     expect(calls.filter((c) => REAL.includes(c))).toEqual([])
     // Test en rojo.
