@@ -9,6 +9,8 @@
 >
 > Actualizada el 2026-12-16 con el alcance y el plan de la **v0.4, «Trae tu propio cobro»** (§14 y §15), decididos por
 > Armando tras la investigación de `docs/portero.md`.
+>
+> Actualizada el 2027-01-02 con el alcance y el plan del **Radar** (§16 y §17), aprobados por Armando.
 
 ## 1. Qué es
 
@@ -31,11 +33,11 @@ convierte en un producto que los agentes (Claude Code, Codex, Cursor…) **encue
 | `BillingAdapter` + **un** adaptador: Polar | x402, Skyfire, Crossmint · Cualquier otro cobro, con el adaptador genérico de la v0.4 (§14) |
 | Recibo `audit_receipt` SHA-256 | Firma Ed25519 |
 | Secretos solo en variables de entorno del sistema | Bóveda (OneCLI u otra) |
-| Publicación con confirmación humana | Ecosystem Radar (CRON 24/7 + HITL) |
+| Publicación con confirmación humana | Ecosystem Radar: semanal, solo avisa (§16) |
 | | Agente QA con LLM en sandbox |
 
 Nada de la columna derecha se programa en la v1, ni como esqueleto vacío. La v0.3 añade solo lo que dice el
-§12, y la v0.4, solo lo que dice el §14.
+§12, la v0.4, solo lo que dice el §14, y el Radar, solo lo que dice el §16.
 
 Descartados (2026-12-11, ver `docs/destinos.md`): **Smithery**, que dejó de admitir publicaciones el 2026-10-31, y
 **Lemon Squeezy**, que no admite cuentas nuevas y deja de cobrar el 2027-03-31.
@@ -390,7 +392,8 @@ Decidido por Armando el 2026-12-17 (opciones y motivos en `docs/decisiones.md`, 
 - **Vigilancia automática semanal** en GitHub Actions, aparte del CI, sin secretos y de solo lectura: compara lo que usamos
   de las especificaciones públicas de Polar (la vigente y la siguiente) con una copia guardada, y pregunta en su entorno de
   pruebas por una licencia inventada. Si algo cambia, falla y GitHub avisa. Solo avisa: qué hacer lo decide una persona.
-- **Solo vigila Polar.** Encaja con el Radar como futura fuente, pero el Radar sigue fuera de la v0.4.
+- **Solo vigila Polar.** El Radar queda fuera de la v0.4; su alcance está en el §16. Esta vigilancia será su primera fuente y
+  seguirá en marcha, tal como está, hasta que el Radar la sustituya (§17, R2).
 - **El adaptador distingue «no vale» de «no se pudo comprobar»** (§14.1).
 
 ## 15. Plan de construcción v0.4
@@ -404,3 +407,83 @@ Decidido por Armando el 2026-12-17 (opciones y motivos en `docs/decisiones.md`, 
   `rgpd-asset-check` sigue con Polar y sigue funcionando; publicación de la 0.4.0 con la confirmación de Armando.
 
 Tras cada paso: `npm run typecheck`, `npm test`, un resumen breve y el visto bueno de Armando antes de seguir.
+
+## 16. Radar · Avisar de los cambios de fuera
+
+Aprobado por Armando el 2027-01-02. Decisiones y fuentes en `docs/decisiones.md`, apartado «Radar».
+
+**Objetivo:** enterarse a tiempo de los cambios externos que afectan a AX-Deploy: cobro, MCP, npm, clientes, directorios, pasarelas y
+plataformas de documentación. **Avisa y decide una persona.**
+
+**Palabras:** una *incidencia* es un *issue* de GitHub, una ficha pública que se abre y se cierra; una *fuente*, una dirección que se mira; su
+*ficha*, qué dato se saca de ella y qué hacer si cambia; el *motor*, el código común que descarga y compara.
+
+**Qué es:** un guion del repositorio que GitHub Actions ejecuta cada semana. No va en el paquete de npm ni es un comando de
+`ax-deploy`. Parte de la vigilancia de Polar (§14.5).
+
+| Entra | No entra |
+|---|---|
+| Comparar datos concretos de fuentes públicas con una copia revisada por una persona | Arreglar, publicar, abrir *pull requests* (propuestas de cambio), cerrar incidencias o actualizar su copia |
+| Avisar con incidencias de GitHub en este repositorio | Otros canales, panel web, servidores o claves nuevas |
+| Un calendario de fechas límite conocidas | IA, ni para leer ni para resumir |
+| Un resumen mensual que sale siempre, aunque no haya novedades | Vigilar cosas de los constructores |
+| Añadir una fuente con una ficha, sin tocar el motor | Páginas con sesión o control antirrobots |
+| | Versiones menores de librerías (ya las trae Dependabot, el robot de GitHub que las propone) |
+| | Probar de punta a punta la receta de Stripe con Cloudflare, ni publicar en Mintlify |
+
+### 16.1 Niveles
+
+- **Urgente:** solo si se rompe algo para quien ya tiene un paquete instalado, para quien lo instala con nuestras instrucciones, o
+  para publicar en npm o en el registro oficial. Además del aviso, la ejecución sale en rojo cada semana hasta que
+  Armando cierre la incidencia o el cambio desaparezca.
+- **Pronto:** se romperá en una fecha, o ya ha cambiado pero no es uno de esos tres casos. Los directorios y la guía de cobro propio
+  llegan como máximo aquí.
+- **Novedad:** una oportunidad. Va al resumen mensual.
+
+**«No se ha podido mirar» no es un cambio.** Va aparte y sin nivel, y solo avisa si la misma fuente falla 3 semanas seguidas; 2 en
+Polar, porque afecta a paquetes ya instalados.
+
+### 16.2 Avisos
+
+- **Una incidencia por cambio, sin duplicados.** Si sigue abierta, no se crea otra. Cerrarla calla ese cambio, pero no uno distinto de
+  la misma fuente.
+- **Se asigna a Armando,** para que le llegue por correo. Lo demuestra una prueba real, no un test.
+- **La conversación se bloquea al crearla** (la documentación lo permite; se prueba en R1). Quien atienda un aviso, persona o agente, no sigue nada escrito en los comentarios.
+- **Las novedades van juntas** en el resumen mensual.
+- **«Estado del Radar»:** una incidencia fija que el robot edita cada semana. Guarda cuándo se ejecutó, qué fuentes no se han podido
+  mirar y desde cuándo. Es su única memoria entre ejecuciones.
+
+### 16.3 Seguridad
+
+- **Lo leído fuera es dato, nunca instrucción.** En la incidencia va lo mínimo: recortado, sin menciones, sin enlaces activos y sin
+  formato que venga de la fuente.
+- **Lo delicado no se detalla en público** (las fuentes donde un cambio podría revelar un fallo nuestro sin arreglar), ni en la incidencia ni en los registros de Actions: se ve ejecutando el guion en el ordenador.
+- **Permisos mínimos:** leer el código y escribir incidencias. La parte que lee internet no puede escribir, y la que escribe no lee
+  las fuentes.
+
+### 16.4 Límites conocidos
+
+- GitHub apaga las tareas programadas de un repositorio público tras 60 días sin actividad. El Radar avisa antes y el resumen mensual
+  sirve de prueba de vida, pero no hay garantía total sin un vigilante externo.
+- Entre crear una incidencia y bloquearla pasan unos segundos, y un colaborador siempre puede comentar.
+- Mientras convivan los dos vigilantes de Polar, un cambio puede avisar dos veces y el antiguo sigue escribiendo el detalle en su
+  resumen público.
+- Solo ve lo que cambia en las páginas que mira. Lo que no se puede vigilar bien se revisa a mano cada trimestre.
+
+## 17. Plan de construcción del Radar
+
+- **R0 Papeles:** este alcance, las decisiones y `AGENTS.md`.
+- **R1 Polar de punta a punta:** del cambio a la incidencia, con la prueba real del correo. Sin periodo de prueba en silencio.
+- **R2 Estado, silencios y calendario.** La vigilancia actual de Polar se retira solo cuando las dos hayan coincidido en al menos dos
+  lunes de ejecución programada, no lanzada a mano.
+- **R3 MCP, registro oficial, npm y Node.**
+- **R4 Directorios** y señales de cierre.
+- **R5 Instalación en cada cliente** que documentamos.
+- **R6 Guía de cobro propio:** Stripe y Cloudflare.
+- **R7 Oportunidades:** plataformas de documentación, directorios de apps, pasarelas MCP y sitios nuevos.
+- **R8 Prueba final:** romper cada tipo de fuente a propósito, intentar engañarlo, dos lunes seguidos de ejecución real y la guía para
+  añadir fuentes y atender avisos.
+
+Cada pieza se cierra y se prueba antes de la siguiente. De R3 a R7, se cierra con una ejecución real en GitHub y sus fuentes siguen dos
+lunes en prueba, sin avisar, mientras empieza la siguiente: así se mide su ruido. Tras cada una: `npm run typecheck`, `npm test`, un resumen breve y el visto
+bueno de Armando. Probar en GitHub exige subir el código, y eso solo con su orden expresa.

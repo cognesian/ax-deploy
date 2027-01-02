@@ -1415,3 +1415,66 @@ faltar un dato en la pregunta. Significa «no entiendo la pregunta», no «la li
   commit `c45bbc7`, y el paquete generado de nuevo desde ese commit tiene la misma huella que el de npm.
 - 2026-12-23 · **Pendiente: una licencia buena de Polar con la 0.4.0** · decisión de Armando: se prueba al reconstruir
   `rgpd-asset-check` con esta versión, que es el que cobra con Polar.
+
+## Radar
+
+### Pieza R0 · Alcance y diseño (SPEC §16 y §17)
+
+Todo lo consultado se leyó el 2027-01-02, salvo que se diga otra fecha, solo con lecturas públicas.
+
+**Decisiones de Armando, 2027-01-02**
+
+- **Avisa y decide él.** No arregla, no publica y no cambia nada. Sin IA, sin claves nuevas y gratis.
+- **Avisos por incidencias de GitHub** en este repositorio. Descartados: seguir solo con el correo de fallo (no distingue lo urgente) y
+  un repositorio privado (exige guardar una clave).
+- **«Urgente» solo** si se rompe algo para quien ya tiene un paquete instalado, para quien lo instala con nuestras instrucciones o para
+  publicar en npm o en el registro oficial. Directorios y guía de cobro propio, «pronto» como máximo.
+- **Sin poder mirar:** avisa a las 3 semanas seguidas de la misma fuente, y a las 2 en Polar. Entre el primer fallo y el tercero pasan 14
+  días: cubre una caída o una obra en la web.
+- **Polar watch se retira** cuando los dos vigilantes hayan coincidido en al menos dos lunes de ejecución programada. Mientras tanto no se
+  toca. Las tres fuentes de Polar avisan desde el primer día.
+- **Un urgente abierto** pone la ejecución en rojo cada semana hasta que lo cierre.
+- **Dos lunes en prueba,** sin avisar, para las fuentes de R3 a R7, mientras empieza la pieza siguiente.
+- **Conversaciones bloqueadas** en las incidencias que crea el Radar.
+
+**Cómo funciona GitHub**
+
+- **Crear incidencias:** basta el permiso automático de Actions con `issues: write` ·
+  https://docs.github.com/en/actions/tutorials/authenticate-with-github_token. Crearlas genera notificaciones, y si falta permiso GitHub
+  descarta en silencio la etiqueta y la asignación: hay que mirar la respuesta. **No confirmado:** que ese
+  permiso pueda poner la etiqueta y asignar en este repositorio; se prueba en R1 · https://docs.github.com/en/rest/issues/issues#create-an-issue
+- **Correo:** GitHub avisa a quien tiene la incidencia asignada, si tiene activado el correo ·
+  https://docs.github.com/en/subscriptions-and-notifications/concepts/about-notifications ·
+  https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications. **No confirmado:** que llegue cuando la
+  crea una tarea automática. Se prueba en R1.
+- **Bloquear la conversación** está dentro de `issues: write` y admite permisos automáticos de apps ·
+  https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps#repository-permissions-for-issues ·
+  https://docs.github.com/en/rest/issues/issues#lock-an-issue. Después solo comenta quien puede moderar o escribir ·
+  https://docs.github.com/en/communities/moderating-comments-and-conversations/locking-conversations. **No confirmado:** que funcione
+  con el permiso automático en este repositorio (R1) y que el robot pueda seguir editando una incidencia bloqueada (R2).
+- **Horarios:** se apagan tras 60 días sin actividad y pueden retrasarse ·
+  https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule. Polar watch, programado a las
+  7:17 UTC, arrancó el 2026-12-21 a las 16:56 y el 2026-12-28 a las 17:55: el diseño no depende de la hora. **No confirmado:** si una
+  incidencia cuenta como actividad.
+- **Vigilante externo descartado:** Healthchecks.io es gratis hasta 20 tareas, pero exige cuenta y una clave · https://healthchecks.io/pricing/
+
+**Técnica**
+
+- **Cero dependencias nuevas,** como Polar watch: Node 24 ejecuta TypeScript directamente.
+- **Varios archivos:** Node exige importar con la extensión `.ts` y hoy `tsc`, el comprobador de tipos, lo rechaza (error TS5097) ·
+  https://nodejs.org/api/typescript.html (2026-12-17). Probado en una carpeta temporal con
+  nuestro TypeScript: `rewriteRelativeImportExtensions` lo resuelve sin tocar cómo se compila el paquete. Se cambia en R1.
+- **Un 200 no basta:** el canal de novedades de npm de GitHub (`https://github.blog/changelog/label/npm/feed/`) contesta bien, pero ya lleva
+  al canal general y no filtra. Cada fuente comprueba que sigue conteniendo lo que se busca.
+- **Los canales de novedades `.atom` de github.com no se usan:** los prohíbe su `robots.txt`, el archivo donde una web dice qué no deben
+  leer los robots · https://github.com/robots.txt
+- **AllMCPs:** su `robots.txt` pide a los robots no entrar en `/api/`, pero su documentación ofrece esa API al público. Armando acepta
+  mirar dos direcciones una vez por semana; si no convence, pasa a revisión a mano · https://allmcps.com/robots.txt · https://allmcps.com/docs/api
+
+**Fechas que afectan a AX-Deploy**
+
+- **2027-01-11:** Polar estrena la 2027-01 como vigente · https://polar.sh/docs/changelog/api. Comparada con nuestra copia: sin diferencias.
+- **2027-02-28** (objetivo, no definitivo): npm deja de admitir la publicación directa con tokens que se saltan el segundo paso. Publicar a
+  mano con 2FA sigue igual · https://blog.github.com/changelog/2026-12-14-npm-ending-bypass-2fa-direct-publishing-feb-28-2027-whats-next-ga/
+- **2027-03-30** (prevista): versión nueva del protocolo MCP · https://voting.modelcontextprotocol.io/p/releases/2027-03-30
+- **2027-04-30:** fin de Node 22 · https://raw.githubusercontent.com/nodejs/Release/main/schedule.json
